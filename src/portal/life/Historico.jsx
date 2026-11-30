@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
-import { libroMayor, resumenAnio } from "./finance";
+import { ciclosDeCobro, libroMayor, resumenAnio, resumenRango, saldoEn, sumaDias } from "./finance";
 import { extraerCuentaPersonal, fusionaBanco, parseCsv } from "./bankParse";
 import { Cabecera, Ico, MESES, MESES_C, cap, desdeIso, eur, fechaCorta } from "./util.jsx";
 
@@ -25,12 +25,15 @@ const Kpi = ({ titulo, valor, pie, tono }) => (
 const Historico = () => {
   const { fin, HOY, editarFin, avisar } = useLife();
   const [conPrevisto, setConPrevisto] = useState(false);
-  const [mes, setMes] = useState(null); // null = whole year, 0-11 = that month
+  const [modo, setModo] = useState(null); // "ciclos" (from each pay day) | "meses" (calendar); null = decide from the data
+  const [mes, setMes] = useState(null); // calendar month 0-11, null = whole year
+  const [cicloSel, setCicloSel] = useState(null); // index into `ciclos`, null = whole year
   const [verTodos, setVerTodos] = useState(false);
   const fichero = useRef(null);
   const libro = useMemo(() => (fin ? libroMayor(fin) : []), [fin]);
   const anios = useMemo(() => [...new Set(libro.map((x) => Number(x.fecha.slice(0, 4))).concat(HOY.getFullYear()))].sort((a, b) => a - b), [libro, HOY]);
   const [anio, setAnio] = useState(HOY.getFullYear());
+  const ciclos = useMemo(() => ciclosDeCobro(libro), [libro]);
 
   if (!fin) {
     return (
@@ -56,21 +59,33 @@ const Historico = () => {
     }
   };
 
-  const r = resumenAnio(libro, anio, conPrevisto, mes);
-  // what to compare with: the same period one step back
-  const mesAnt = mes === null ? null : mes === 0 ? 11 : mes - 1;
-  const anioAnt = mes === 0 ? anio - 1 : anio;
-  const antes = mes === null ? resumenAnio(libro, anio - 1, conPrevisto) : resumenAnio(libro, anioAnt, conPrevisto, mesAnt);
+  const modoEf = modo ?? (ciclos.length ? "ciclos" : "meses");
+  const ciclo = modoEf === "ciclos" && cicloSel !== null ? ciclos[cicloSel] : null;
+  const delAnio = ciclos.map((c, i) => ({ ...c, i })).filter((c) => c.anio === anio);
+  const r = ciclo ? resumenRango(libro, ciclo.desde, ciclo.hasta, conPrevisto) : resumenAnio(libro, anio, conPrevisto, modoEf === "meses" ? mes : null);
+  const esPeriodo = r.dias.length > 0;
+  // what to compare with: the same kind of period one step back
+  let antes;
+  if (ciclo) antes = cicloSel > 0 ? resumenRango(libro, ciclos[cicloSel - 1].desde, ciclos[cicloSel - 1].hasta, conPrevisto) : { n: 0 };
+  else if (esPeriodo) antes = resumenAnio(libro, mes === 0 ? anio - 1 : anio, conPrevisto, mes === 0 ? 11 : mes - 1);
+  else antes = resumenAnio(libro, anio - 1, conPrevisto);
   const hayAntes = antes.n > 0;
-  const de = mes === null ? "año" : "mes";
+  const de = ciclo ? "ciclo" : esPeriodo ? "mes" : "año";
   const mesesConDatos = resumenAnio(libro, anio, conPrevisto).meses;
-  const serie = mes === null ? r.meses : r.dias;
+  const serie = esPeriodo ? r.dias : r.meses;
   const maxSerie = Math.max(1, ...serie.flatMap((m) => [m.ing, m.gas]));
   const maxTipo = Math.max(1, ...r.porTipo.map((t) => t.total));
   const maxConc = Math.max(1, ...r.conceptos.map((t) => t.total));
   const todos = anios.map((a) => ({ a, ...resumenAnio(libro, a, conPrevisto) })).filter((x) => x.n > 0);
-  const titulo = mes === null ? `Histórico ${anio}` : `Histórico · ${MESES[mes]} ${anio}`;
+  const nombrePeriodo = ciclo ? `ciclo de ${MESES[ciclo.mes]}` : esPeriodo ? `${MESES[mes]} ${anio}` : null;
+  const titulo = ciclo ? `Histórico · ${nombrePeriodo}` : esPeriodo ? `Histórico · ${nombrePeriodo}` : `Histórico ${anio}`;
+  const rangoTxt = esPeriodo ? `${fechaCorta(desdeIso(r.desde))} – ${fechaCorta(desdeIso(r.hasta))}` : null;
   const lista = verTodos ? r.lista : r.lista.slice(0, 40);
+  // Real balance of the bank account (the statement's own balance column), which includes own transfers
+  const b = fin.banco;
+  const hastaSaldo = b && r.hasta > b.hasta ? b.hasta : r.hasta;
+  const apertura = b && r.desde <= b.hasta ? saldoEn(b, sumaDias(r.desde, -1)) : null;
+  const cierre = b && r.desde <= b.hasta ? saldoEn(b, hastaSaldo) : null;
 
   return (
     <Tarjeta id="historico" className="t-historico">
@@ -80,23 +95,41 @@ const Historico = () => {
             <button role="tab" aria-selected={!conPrevisto} onClick={() => setConPrevisto(false)}>Real</button>
             <button role="tab" aria-selected={conPrevisto} onClick={() => setConPrevisto(true)}>Con lo previsto</button>
           </div>
+          {ciclos.length > 0 && (
+            <div className="segmento" role="tablist" aria-label="Cómo dividir el año">
+              <button role="tab" aria-selected={modoEf === "ciclos"} onClick={() => { setModo("ciclos"); setMes(null); setCicloSel(null); }} title="De cobro a cobro">Ciclos de cobro</button>
+              <button role="tab" aria-selected={modoEf === "meses"} onClick={() => { setModo("meses"); setMes(null); setCicloSel(null); }}>Meses</button>
+            </div>
+          )}
           <div className="segmento" role="tablist" aria-label="Año">
-            {anios.map((a) => <button key={a} role="tab" aria-selected={anio === a} onClick={() => { setAnio(a); setMes(null); }}>{a}</button>)}
+            {anios.map((a) => <button key={a} role="tab" aria-selected={anio === a} onClick={() => { setAnio(a); setMes(null); setCicloSel(null); }}>{a}</button>)}
           </div>
         </div>
       </Cabecera>
 
-      <div className="hist-meses-sel" role="tablist" aria-label="Mes">
-        <button role="tab" aria-selected={mes === null} onClick={() => setMes(null)}>Año</button>
-        {MESES_C.map((m, i) => {
-          const hay = mesesConDatos[i].ing + mesesConDatos[i].gas > 0;
-          return <button key={m} role="tab" aria-selected={mes === i} disabled={!hay} onClick={() => setMes(i)}>{cap(m)}</button>;
-        })}
+      <div className="hist-meses-sel" role="tablist" aria-label={modoEf === "ciclos" ? "Ciclo" : "Mes"}>
+        <button role="tab" aria-selected={modoEf === "ciclos" ? cicloSel === null : mes === null} onClick={() => { setMes(null); setCicloSel(null); }}>Año</button>
+        {modoEf === "ciclos"
+          ? delAnio.map((c) => (
+              <button key={c.desde} role="tab" aria-selected={cicloSel === c.i} onClick={() => setCicloSel(c.i)} title={`${fechaCorta(desdeIso(c.desde))} – ${fechaCorta(desdeIso(c.hasta))}`}>
+                {cap(MESES_C[c.mes])}{c.parcial ? "*" : ""}
+              </button>
+            ))
+          : MESES_C.map((m, i) => {
+              const hay = mesesConDatos[i].ing + mesesConDatos[i].gas > 0;
+              return <button key={m} role="tab" aria-selected={mes === i} disabled={!hay} onClick={() => setMes(i)}>{cap(m)}</button>;
+            })}
       </div>
+      {ciclo && (
+        <p className="nota-pie" style={{ marginTop: -6, marginBottom: 14 }}>
+          Del <b>{rangoTxt.split(" – ")[0]}</b> al <b>{rangoTxt.split(" – ")[1]}</b>: desde que cobras hasta el día antes del siguiente cobro.
+          {ciclo.parcial ? " (*Tramo inicial, antes del primer cobro del extracto.)" : ""}{ciclo.enCurso ? " Ciclo en curso." : ""}
+        </p>
+      )}
 
       {r.n === 0 ? (
         <p className="tarea-vacio">
-          {conPrevisto ? `No hay movimientos en ${mes === null ? anio : `${MESES[mes]} de ${anio}`}.` : `Aún no hay movimientos reales en ${mes === null ? anio : `${MESES[mes]} de ${anio}`}. Importa tu extracto, marca como pagadas tus líneas o apunta gastos e ingresos, o mira «Con lo previsto».`}
+          {conPrevisto ? `No hay movimientos en ${nombrePeriodo ?? anio}.` : `Aún no hay movimientos reales en ${nombrePeriodo ?? anio}. Importa tu extracto, marca como pagadas tus líneas o apunta gastos e ingresos, o mira «Con lo previsto».`}
         </p>
       ) : (
         <>
@@ -104,16 +137,23 @@ const Historico = () => {
             <Kpi titulo="Ingresos" valor={eur(r.ingresos)} tono="pos" pie={hayAntes ? <Delta ahora={r.ingresos} antes={antes.ingresos} de={de} /> : <em>{r.maxIngreso ? `Mayor: ${r.maxIngreso.concepto.slice(0, 28)}` : ""}</em>} />
             <Kpi titulo="Gastos" valor={eur(r.gastos)} pie={hayAntes ? <Delta ahora={r.gastos} antes={antes.gastos} malSiSube de={de} /> : null} />
             <Kpi titulo="Balance" valor={`${r.balance > 0 ? "+" : ""}${eur(r.balance)}`} tono={r.balance >= 0 ? "pos" : "neg"} pie={r.ahorro !== null ? <em>{Math.round(r.ahorro * 100)} % de lo que ingresas</em> : null} />
+            {cierre !== null && (
+              <Kpi
+                titulo="Saldo real en cuenta"
+                valor={eur(cierre)}
+                pie={<em>{hastaSaldo !== r.hasta ? `al ${fechaCorta(desdeIso(hastaSaldo))} · ` : ""}empezó en {eur(apertura)} · {cierre - apertura >= 0 ? "+" : "−"}{eur(Math.abs(cierre - apertura))} (con traspasos)</em>}
+              />
+            )}
             <Kpi titulo="Gasto máximo" valor={r.maxGasto ? eur(r.maxGasto.importe, true) : "—"} pie={r.maxGasto ? <em>{r.maxGasto.concepto.slice(0, 28)} · {fechaCorta(desdeIso(r.maxGasto.fecha))}</em> : null} />
-            {mes === null ? (
+            {!esPeriodo ? (
               <>
                 <Kpi titulo="Gasto medio al mes" valor={eur(r.mediaMes)} pie={<em>en los meses con gasto</em>} />
                 <Kpi titulo="Mes de más gasto" valor={r.peorMes ? cap(MESES[r.peorMes.i]) : "—"} pie={r.peorMes ? <em>{eur(r.peorMes.gas)}</em> : null} />
               </>
             ) : (
               <>
-                <Kpi titulo="Gasto medio al día" valor={eur(r.mediaDia, true)} pie={<em>sobre los {r.dias.length} días del mes</em>} />
-                <Kpi titulo="Día de más gasto" valor={r.peorDia ? `${r.peorDia.i + 1} de ${MESES[mes]}` : "—"} pie={r.peorDia ? <em>{eur(r.peorDia.gas)}</em> : null} />
+                <Kpi titulo="Gasto medio al día" valor={eur(r.mediaDia, true)} pie={<em>sobre los {r.dias.length} días del {ciclo ? "ciclo" : "mes"}</em>} />
+                <Kpi titulo="Día de más gasto" valor={r.peorDia ? fechaCorta(desdeIso(r.peorDia.fecha)) : "—"} pie={r.peorDia ? <em>{eur(r.peorDia.gas)}</em> : null} />
               </>
             )}
             <Kpi titulo="Movimientos" valor={String(r.n)} pie={<em>{conPrevisto ? "reales y previstos" : "reales"}</em>} />
@@ -125,14 +165,14 @@ const Historico = () => {
             </p>
           )}
 
-          <div className={`hist-meses ${mes === null ? "" : "por-dias"}`} aria-label="Ingresos y gastos">
+          <div className={`hist-meses ${esPeriodo ? "por-dias" : ""}`} aria-label="Ingresos y gastos">
             {serie.map((m, i) => (
               <div key={i} className="hist-mes">
                 <div className="hist-barras">
                   <span className="ing" style={{ height: `${(m.ing / maxSerie) * 100}%` }} title={`Ingresos ${eur(m.ing)}`} />
                   <span className="gas" style={{ height: `${(m.gas / maxSerie) * 100}%` }} title={`Gastos ${eur(m.gas)}`} />
                 </div>
-                <small>{mes === null ? MESES_C[i] : i + 1}</small>
+                <small>{esPeriodo ? Number(m.fecha.slice(8)) : MESES_C[i]}</small>
               </div>
             ))}
           </div>
@@ -180,9 +220,9 @@ const Historico = () => {
             </div>
           </div>
 
-          {mes !== null && (
+          {esPeriodo && (
             <div className="hist-lista">
-              <h3 className="hist-h">Todos los movimientos de {MESES[mes]}</h3>
+              <h3 className="hist-h">Todos los movimientos del {ciclo ? nombrePeriodo : MESES[mes]}</h3>
               <ul>
                 {lista.map((x) => (
                   <li key={x.id} className={x.interno ? "interno" : ""}>

@@ -188,24 +188,63 @@ export const libroMayor = (doc) => {
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
 };
 
-// Summary of a year, or of one month of it (mes: 0-11)
-export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
-  const del = libro.filter(
-    (x) => Number(x.fecha.slice(0, 4)) === anio && (mes === null || Number(x.fecha.slice(5, 7)) - 1 === mes) && (conPrevisto || x.real),
-  );
+export const sumaDias = (iso0, n) => {
+  const d = new Date(iso0 + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const diasEntreIso = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+
+// Pay days: the dates a salary comes in (every payroll line of at least half the usual amount)
+export const diasDeCobro = (libro) => {
+  const nom = libro.filter((x) => x.ingreso && !x.interno && (x.tipo === "Nómina" || /n[oó]mina/i.test(x.concepto)));
+  if (!nom.length) return [];
+  const imp = nom.map((x) => x.importe).sort((a, b) => a - b);
+  const mediana = imp[Math.floor(imp.length / 2)];
+  return [...new Set(nom.filter((x) => x.importe >= mediana * 0.5).map((x) => x.fecha))].sort();
+};
+
+// Pay cycles: from each pay day to the day before the next one. Named after the month they end in.
+export const ciclosDeCobro = (libro) => {
+  const cobros = diasDeCobro(libro);
+  if (cobros.length < 2 || !libro.length) return [];
+  const ultima = libro[libro.length - 1].fecha;
+  const out = [];
+  if (libro[0].fecha < cobros[0]) out.push({ desde: libro[0].fecha, hasta: sumaDias(cobros[0], -1), parcial: true });
+  cobros.forEach((c, i) => {
+    const sig = cobros[i + 1];
+    out.push({ desde: c, hasta: sig ? sumaDias(sig, -1) : sumaDias(c, 30), enCurso: !sig && ultima <= sumaDias(c, 30) });
+  });
+  return out.map((c) => ({ ...c, mes: Number(c.hasta.slice(5, 7)) - 1, anio: Number(c.hasta.slice(0, 4)) }));
+};
+
+// Real balance of the bank account (the statement's own "Saldo" column) at the end of a day
+export const saldoEn = (banco, fecha) => {
+  const movs = banco?.movs;
+  if (!movs?.length) return null;
+  let s = movs[0].s - movs[0].i; // opening balance
+  for (const m of movs) {
+    if (m.f > fecha) break;
+    s = m.s;
+  }
+  return s;
+};
+
+// Summary of any date range. With `porMeses` it also fills the 12 calendar months of the year.
+export const resumenRango = (libro, desde, hasta, conPrevisto, { porMeses = false } = {}) => {
+  const del = libro.filter((x) => x.fecha >= desde && x.fecha <= hasta && (conPrevisto || x.real));
   const propios = del.filter((x) => !x.interno);
   const gastos = propios.filter((x) => !x.ingreso);
   const ingresos = propios.filter((x) => x.ingreso);
-  const suma = (l) => l.reduce((s, x) => s + x.importe, 0);
+  const suma = (l) => l.reduce((t, x) => t + x.importe, 0);
   const meses = Array.from({ length: 12 }, () => ({ ing: 0, gas: 0 }));
-  const diasMes = mes === null ? 0 : new Date(anio, mes + 1, 0).getDate();
-  const dias = Array.from({ length: diasMes }, () => ({ ing: 0, gas: 0 }));
+  const nDias = diasEntreIso(desde, hasta) + 1;
+  const dias = porMeses ? [] : Array.from({ length: nDias }, (_, i) => ({ fecha: sumaDias(desde, i), ing: 0, gas: 0 }));
   propios.forEach((x) => {
-    const m = Number(x.fecha.slice(5, 7)) - 1;
-    const d = Number(x.fecha.slice(8, 10)) - 1;
     const k = x.ingreso ? "ing" : "gas";
-    meses[m][k] += x.importe;
-    if (dias[d]) dias[d][k] += x.importe;
+    meses[Number(x.fecha.slice(5, 7)) - 1][k] += x.importe;
+    const d = dias[diasEntreIso(desde, x.fecha)];
+    if (d) d[k] += x.importe;
   });
   const agrupa = (lista, clave) => {
     const o = {};
@@ -215,9 +254,12 @@ export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
   const mayor = (l) => l.reduce((best, x) => (!best || x.importe > best.importe ? x : best), null);
   const mesesConGasto = meses.filter((m) => m.gas > 0).length;
   const peorMes = meses.reduce((best, m, i) => (m.gas > (best.gas ?? 0) ? { ...m, i } : best), { gas: 0 });
-  const peorDia = dias.reduce((best, d, i) => (d.gas > (best.gas ?? 0) ? { ...d, i } : best), { gas: 0 });
+  const peorDia = dias.reduce((best, d) => (d.gas > (best.gas ?? 0) ? d : best), { gas: 0 });
   const traspasos = del.filter((x) => x.interno);
   return {
+    desde,
+    hasta,
+    nDias,
     n: del.length,
     ingresos: suma(ingresos),
     gastos: suma(gastos),
@@ -226,7 +268,7 @@ export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
     maxGasto: mayor(gastos),
     maxIngreso: mayor(ingresos),
     mediaMes: mesesConGasto ? suma(gastos) / mesesConGasto : 0,
-    mediaDia: gastos.length && diasMes ? suma(gastos) / diasMes : 0,
+    mediaDia: gastos.length && !porMeses ? suma(gastos) / nDias : 0,
     peorMes: peorMes.gas > 0 ? peorMes : null,
     peorDia: peorDia.gas > 0 ? peorDia : null,
     meses,
@@ -235,7 +277,14 @@ export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
     ingresosPorTipo: agrupa(ingresos, (x) => x.tipo).map((t) => ({ tipo: t.nombre, total: t.total })),
     conceptos: agrupa(gastos, (x) => x.concepto.replace(/\s+/g, " ").slice(0, 34)).slice(0, 8),
     top: [...gastos].sort((a, b) => b.importe - a.importe).slice(0, 5),
-    traspasos: { n: traspasos.length, total: traspasos.reduce((s, x) => s + (x.ingreso ? x.importe : -x.importe), 0) },
+    traspasos: { n: traspasos.length, total: traspasos.reduce((t, x) => t + (x.ingreso ? x.importe : -x.importe), 0) },
     lista: [...del].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.importe - a.importe),
   };
+};
+
+// Whole year (mes = null) or one calendar month (0-11)
+export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
+  if (mes === null) return resumenRango(libro, `${anio}-01-01`, `${anio}-12-31`, conPrevisto, { porMeses: true });
+  const m = String(mes + 1).padStart(2, "0");
+  return resumenRango(libro, `${anio}-${m}-01`, `${anio}-${m}-${String(new Date(anio, mes + 1, 0).getDate()).padStart(2, "0")}`, conPrevisto);
 };
