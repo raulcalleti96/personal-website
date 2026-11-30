@@ -4,7 +4,7 @@ import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
 import { useHabitos } from "./HabitsHealth";
 import { cicloActual, devolucionesResumen, gastosDelCiclo, paraVivir, planFilas } from "./finance";
-import { Cabecera, Chip, Ico, DIAS, MESES, cap, colorVar, cuando, desdeIso, diasEntre, eur, fechaCorta, iso, masDias } from "./util.jsx";
+import { Cabecera, Chip, Ico, DIAS, MESES, cap, colorVar, cuando, desdeIso, diasEntre, eur, fechaCorta, iso } from "./util.jsx";
 
 // ── Lo que vence ───────────────────────────────────────
 export const Vence = ({ detalle = false }) => {
@@ -124,7 +124,7 @@ export const Gente = () => {
 // ── Lo que dicen tus datos ─────────────────────────────
 export const Datos = () => {
   const { D, HOY, estado, fin } = useLife();
-  const { H, hecho, racha } = useHabitos();
+  const { H, racha } = useHabitos();
   const frases = [];
   if (fin) {
     const m = cicloActual(fin, HOY);
@@ -142,22 +142,12 @@ export const Datos = () => {
     const nomina = (fin.datos.ingresos[0] || {}).importe || 1;
     frases.push(["suscripciones", <>Tus suscripciones suman <b>{eur(subs, true)}</b> al mes, el {Math.round((subs / nomina) * 100)} % de la nómina.</>, "ambar"]);
   } else {
-    const andar = H.find((h) => h.id === "andar");
-    const con = [], sin = [];
-    D.salud.sueno.forEach((s) => (hecho(andar, iso(masDias(desdeIso(s.fecha), -1))) ? con : sin).push(s.horas));
-    if (con.length && sin.length) {
-      const media = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-      const dif = Math.round((media(con) - media(sin)) * 60);
-      if (dif > 0) frases.push(["luna", <>Los días que andas 8.000 pasos, esa noche duermes <b>{dif} min más</b> de media.</>, "violeta"]);
-    }
     const gastos = [...D.dinero.gastos, ...estado.gastos];
     const total = gastos.reduce((s, g) => s + g.importe, 0);
     const diasMes = new Date(HOY.getFullYear(), HOY.getMonth() + 1, 0).getDate();
     const prev = total + ((total - gastos.filter((g) => g.importe >= 300).reduce((s, g) => s + g.importe, 0)) / HOY.getDate()) * (diasMes - HOY.getDate());
     const dif = D.dinero.presupuesto - prev;
     frases.push(["dinero", <>A este ritmo cierras {MESES[HOY.getMonth()]} en <b>{eur(prev)}</b>: {dif >= 0 ? `${eur(dif)} por debajo` : `${eur(-dif)} por encima`} del presupuesto.</>, dif >= 0 ? "verde" : "rojo"]);
-    const agua = H.find((h) => h.id === "agua");
-    frases.push(["gota", <>Llevas <b>{racha(agua)} días seguidos</b> con 2 litros de agua.</>, "cian"]);
     const ultimaVez = (g) => desdeIso(estado.gente[g.id] || g.ultima);
     const olvidada = D.gente.map((g) => ({ g, n: diasEntre(ultimaVez(g), HOY) })).filter((x) => x.n > x.g.cada).sort((a, b) => b.n / b.g.cada - a.n / a.g.cada)[0];
     if (olvidada) {
@@ -167,6 +157,8 @@ export const Datos = () => {
     const alMes = D.suscripciones.reduce((s, x) => s + (x.cada === "año" ? x.precio / 12 : x.precio), 0);
     frases.push(["suscripciones", <>Tus suscripciones son <b>{Math.round((alMes / D.dinero.presupuesto) * 100)} %</b> de lo que gastas al mes.</>, "ambar"]);
   }
+  const mejor = H.map((h) => ({ h, r: racha(h) })).sort((a, b) => b.r - a.r)[0];
+  if (mejor && mejor.r >= 2) frases.push(["gota", <>Llevas <b>{mejor.r} días seguidos</b> con «{mejor.h.nombre}».</>, "cian"]);
   return (
     <Tarjeta id="datos" className="t-datos">
       <Cabecera icono="datos" titulo="Lo que dicen tus datos">{!fin && <Chip>Ejemplo</Chip>}</Cabecera>

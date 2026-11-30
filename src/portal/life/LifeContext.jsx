@@ -4,6 +4,7 @@ import { supabase } from "../../supabaseClient";
 import { colorVar, desdeIso, iso, masDias } from "./util.jsx";
 import { conLinea, valido, venceReal } from "./finance";
 import { enNavidad } from "./temporada";
+import { useDoc } from "./useDoc";
 
 // Everything Empire_Life saves lives in this browser (localStorage), like the Panel de vida.
 const KEY = "empire_life:";
@@ -70,7 +71,6 @@ export const LifeProvider = ({ session, children }) => {
     return f === "1" ? true : f === "0" ? false : enNavidad(HOY);
   }, [HOY]);
 
-  const [habitos, setHabitos] = useState(() => read("habitos", {}));
   const [vence, setVence] = useState(() => read("vence", {}));
   const [gastos, setGastos] = useState(() => read("gastos", []));
   const [gente, setGente] = useState(() => read("gente", {}));
@@ -117,6 +117,17 @@ export const LifeProvider = ({ session, children }) => {
     clearTimeout(tAviso.current);
     tAviso.current = setTimeout(() => setAviso(""), 2200);
   }, []);
+
+  // Habits: the user's own list (starts empty) and what they ticked, one private document
+  const VACIO_HAB = useMemo(() => ({ version: 1, habitos: [], dias: {} }), []);
+  const hab = useDoc({
+    tabla: "life_habits",
+    local: "habitos2",
+    valido: (d) => Boolean(d) && Array.isArray(d.habitos) && typeof d.dias === "object",
+    vacio: VACIO_HAB,
+    userId,
+    onError: () => avisar("No se pudieron guardar los hábitos en la nube: quedan en este navegador"),
+  });
 
   const guardarFin = useCallback(
     (doc) => {
@@ -317,11 +328,10 @@ export const LifeProvider = ({ session, children }) => {
 
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
-    fin, editarFin, importarFin, venceItems, toggleVence,
+    fin, editarFin, importarFin, venceItems, toggleVence, hab,
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
-    estado: { habitos, vence, gastos, gente, nota, vistaCal, tema, fiesta },
+    estado: { vence, gastos, gente, nota, vistaCal, tema, fiesta },
     set: {
-      habitos: (v) => guardar("habitos", v, setHabitos),
       vence: (v) => guardar("vence", v, setVence),
       gastos: (v) => guardar("gastos", v, setGastos),
       gente: (v) => guardar("gente", v, setGente),

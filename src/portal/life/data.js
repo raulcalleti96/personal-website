@@ -104,26 +104,6 @@ export const buildData = (hoy, nombre) => {
     { nombre: "Coche nuevo", tengo: 3150, meta: 9000, nota: "Entrada para 2028", color: "azul" },
   ];
 
-  const hab = [
-    { id: "andar", nombre: "8.000 pasos", icono: "pasos", color: "verde", prob: 0.78, racha: 12 },
-    { id: "leer", nombre: "Leer 20 minutos", icono: "libro", color: "ambar", prob: 0.72, racha: 6 },
-    { id: "pantallas", nombre: "Sin móvil en la cama", icono: "luna", color: "violeta", prob: 0.6, racha: 3 },
-    { id: "agua", nombre: "2 litros de agua", icono: "gota", color: "cian", prob: 0.85, racha: 23 },
-    { id: "fuerza", nombre: "Estirar 10 minutos", icono: "pesa", color: "coral", prob: 0.5, racha: 2 },
-    { id: "llamar", nombre: "Llamar a alguien que quiero", icono: "telefono", color: "rosa", prob: 0.5, racha: 0 },
-  ];
-  const habitos = hab.map((h) => {
-    const dias = {};
-    for (let i = 182; i >= 1; i--) if (azar() < h.prob) dias[iso(dia(-i))] = 1;
-    for (let i = 1; i <= 30; i++) {
-      if (i <= h.racha) dias[iso(dia(-i))] = 1;
-      else if (i === h.racha + 1) delete dias[iso(dia(-i))];
-    }
-    return { id: h.id, nombre: h.nombre, icono: h.icono, color: h.color, dias };
-  });
-  habitos[0].dias[iso(hoy)] = 1;
-  habitos[3].dias[iso(hoy)] = 1;
-
   const salud = {
     sueno: Array.from({ length: 14 }, (_, i) => ({ fecha: iso(dia(i - 14)), horas: +(6.1 + azar() * 1.9).toFixed(1) })),
     suenoMeta: 7.5,
@@ -215,5 +195,5 @@ export const buildData = (hoy, nombre) => {
     eventos,
   };
 
-  return { persona, vence, dinero, suscripciones, ahorro, habitos, salud, objetivos, gente, calendario };
+  return { persona, vence, dinero, suscripciones, ahorro, salud, objetivos, gente, calendario };
 };

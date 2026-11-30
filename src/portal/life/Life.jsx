@@ -33,8 +33,8 @@ const DineroDetalle = () => {
 // /clients/life → the whole panel. With the real plan loaded the money cards show it,
 // otherwise the sample ones stay.
 const Life = () => {
-  const { fin } = useLife();
-  if (fin === undefined) return null;
+  const { fin, hab } = useLife();
+  if (fin === undefined || !hab.listo) return null;
   return (
     <>
       <Hero />
