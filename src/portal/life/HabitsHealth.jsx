@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { useLife } from "./LifeContext";
-import { Tarjeta, Cuenta } from "./Tarjeta";
-import { Anillo, Barras, Calor, area } from "./charts";
-import { Cabecera, Chip, Ico, DIAS, DIAS_C, colorVar, cuando, desdeIso, diasEntre, hm, iso, masDias, num } from "./util.jsx";
+import { Tarjeta } from "./Tarjeta";
+import { Calor } from "./charts";
+import { Cabecera, Chip, Ico, DIAS, DIAS_C, colorVar, iso, masDias } from "./util.jsx";
 
 // The user's own habits and what they ticked (stored per user, see useDoc)
 export const useHabitos = () => {
@@ -177,77 +177,6 @@ export const Habitos = () => {
           </div>
         </form>
       </dialog>
-    </Tarjeta>
-  );
-};
-
-const PASOS_META = 8000;
-
-export const Salud = () => {
-  const { HOY, AHORA, eventos, salud } = useLife();
-  const dias = salud.dias;
-  const porFecha = new Map(dias.map((d) => [d.fecha, d]));
-  const coma = (n) => String(n).replace(".", ",");
-  const cita = eventos.find((e) => e.calendario === "salud" && e.ini >= AHORA && !/gimnasio/i.test(e.titulo));
-
-  if (!dias.some((d) => d.pasos != null || d.peso_kg != null)) {
-    return (
-      <Tarjeta id="salud" className="t-salud">
-        <Cabecera icono="salud" titulo="Salud" />
-        <div className="hab-vacio">
-          <Ico n="salud" />
-          <p><b>Conecta Apple Salud.</b> Un atajo de tu iPhone envía cada día tus pasos y tu peso, y aquí verás tu semana y tu evolución.</p>
-          <button className="boton boton-suave" onClick={() => salud.setDlg(true)}><Ico n="enlace" />{salud.conectado ? "Ver cómo se conecta" : "Conectar Apple Salud"}</button>
-        </div>
-      </Tarjeta>
-    );
-  }
-
-  // Steps of the last 14 days and weight of the last 30
-  const pasosDias = Array.from({ length: 14 }, (_, i) => {
-    const f = iso(masDias(HOY, i - 13));
-    return { fecha: f, pasos: Number(porFecha.get(f)?.pasos ?? 0) };
-  });
-  const pesos = dias.filter((d) => d.peso_kg != null && d.fecha >= iso(masDias(HOY, -30))).map((d) => ({ fecha: d.fecha, kg: Number(d.peso_kg) }));
-  const pesoHoy = pesos.length ? pesos[pesos.length - 1].kg : null;
-  const delta = pesos.length > 1 ? pesoHoy - pesos[0].kg : null;
-  const pa = pesos.length > 1 ? area(pesos.map((p) => ({ x: Math.max(0, Math.min(1, diasEntre(masDias(HOY, -30), desdeIso(p.fecha)) / 30)), y: p.kg })), { ancho: 300, alto: 70, color: "var(--violeta)", id: "peso" }) : null;
-  const pasosHoy = Number(porFecha.get(iso(HOY))?.pasos ?? 0);
-  const conPasos = pasosDias.filter((d) => d.pasos > 0);
-  const mediaPasos = conPasos.length ? conPasos.reduce((s, d) => s + d.pasos, 0) / conPasos.length : null;
-  const ultima = dias[dias.length - 1];
-
-  return (
-    <Tarjeta id="salud" className="t-salud">
-      <Cabecera icono="salud" titulo="Salud">
-        <Chip>Apple Salud · {cuando(diasEntre(HOY, desdeIso(ultima.fecha)), HOY)}</Chip>
-        <button className="boton-icono" onClick={() => salud.setDlg(true)} title="Ajustes de Apple Salud" aria-label="Ajustes de Apple Salud"><Ico n="enlace" /></button>
-      </Cabecera>
-      <div className="salud-tres">
-        <div className="mini mini-anillo">
-          <small><Ico n="pasos" />Pasos hoy</small>
-          <div className="mini-fila">
-            <Anillo valor={pasosHoy / PASOS_META} tam={40} grosor={5} color="var(--verde)" />
-            <div><strong><Cuenta valor={pasosHoy} /></strong></div>
-          </div>
-          <em>{mediaPasos === null ? `de ${num(PASOS_META)}` : `de ${num(PASOS_META)} · media ${num(Math.round(mediaPasos))}`}</em>
-        </div>
-        <div className="mini">
-          <small><Ico n="salud" />Peso</small>
-          {pesoHoy === null ? <strong>—</strong> : <strong>{coma(pesoHoy)}<span>kg</span></strong>}
-          <em className={delta !== null && delta <= 0 ? "bien" : ""}>{delta === null ? "Sin datos de peso" : `${delta > 0 ? "+" : ""}${coma(delta.toFixed(1))} kg en 30 días`}</em>
-        </div>
-      </div>
-      <div className="salud-graf">
-        <div><small>Pasos, últimos 14 días</small><Barras datos={pasosDias.map((x) => ({ valor: x.pasos, clase: x.pasos >= PASOS_META ? "bien" : "", titulo: x.pasos ? num(x.pasos) + " pasos" : "sin datos" }))} alto={150} meta={PASOS_META} max={Math.max(PASOS_META * 1.25, ...pasosDias.map((d) => d.pasos))} /></div>
-        <div><small>Peso, 30 días</small><div className="peso-graf">{pa ? pa.svg() : <p className="nota-pie" style={{ marginTop: 0 }}>Hacen falta al menos dos pesos para dibujar la línea.</p>}</div></div>
-      </div>
-      {cita && (
-        <div className="cita" style={{ "--c": "var(--violeta)" }}>
-          <Ico n="calendario" />
-          <span>Próxima cita: <b>{cita.titulo}</b>, {cuando(diasEntre(HOY, cita.ini), HOY)} a las {hm(cita.ini)}{cita.lugar ? " · " + cita.lugar : ""}</span>
-        </div>
-      )}
     </Tarjeta>
   );
 };

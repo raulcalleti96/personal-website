@@ -68,7 +68,7 @@ const LineaDelDia = ({ libre, deHoy }) => {
 };
 
 const Hero = () => {
-  const { D, HOY, AHORA, eventos, tiempo, venceItems, colorCal } = useLife();
+  const { D, HOY, AHORA, eventos, tiempo, venceItems, colorCal, tareas } = useLife();
   const h = AHORA.getHours();
   const franja = h < 6 ? "noche" : h < 13 ? "manana" : h < 20 ? "tarde" : "noche";
   const saludo = h < 6 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
@@ -96,6 +96,11 @@ const Hero = () => {
   if (vencePronto) {
     const n = diasEntre(HOY, desdeIso(vencePronto.fecha));
     lineas.push(<><Ico n="aviso" /><span><b>{n === 0 ? "Hoy" : n < 0 ? "Hace " + -n + " días" : n + " días"}</b>{n < 0 ? " sin apuntar" : " para"}: {vencePronto.que.toLowerCase()}.</span></>);
+  }
+  const pendientes = tareas.doc.tareas.filter((t) => !t.hecha);
+  if (pendientes.length) {
+    const hoy = pendientes.filter((t) => t.fecha && t.fecha <= iso(HOY)).length;
+    lineas.push(<><Ico n="tareas" /><span>Tienes <b>{pendientes.length} {pendientes.length === 1 ? "tarea pendiente" : "tareas pendientes"}</b>{hoy ? <>, <b>{hoy} para hoy</b></> : null}.</span></>);
   }
   if (cumple) {
     lineas.push(<><Ico n="regalo" /><span>{cumple.titulo} <b>{cuando(diasEntre(HOY, cumple.ini), HOY)}</b>.</span></>);

@@ -48,21 +48,39 @@ export const LifeProvider = ({ session, children }) => {
   const crudo = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "";
   const nombre = import.meta.env.VITE_LIFE_NAME || crudo.charAt(0).toUpperCase() + crudo.slice(1);
 
-  // ?hora=11:40 makes the panel think it is that time (handy for testing).
-  const AHORA = useMemo(() => {
-    const d = new Date();
+  // ?hora=11:40 makes the panel think it is that time and freezes it (handy for testing).
+  const fija = useMemo(() => {
     const h = new URLSearchParams(window.location.search).get("hora");
-    if (h && /^\d{1,2}:\d{2}$/.test(h)) {
-      const [hh, mm] = h.split(":").map(Number);
-      d.setHours(hh, mm, 0, 0);
-    }
+    if (!h || !/^\d{1,2}:\d{2}$/.test(h)) return null;
+    const d = new Date();
+    const [hh, mm] = h.split(":").map(Number);
+    d.setHours(hh, mm, 0, 0);
     return d;
   }, []);
+  // "Now" moves on by itself: every 10 s, and straight away when the tab becomes visible again
+  const [AHORA, setAhora] = useState(() => fija ?? new Date());
+  useEffect(() => {
+    if (fija) return undefined;
+    const tic = () => setAhora(new Date());
+    const id = setInterval(tic, 10000);
+    const alVolver = () => {
+      if (!document.hidden) tic();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [fija]);
+  // Midnight: HOY only changes when the date does, so nothing is recomputed on every tick
+  const diaClave = iso(AHORA);
   const HOY = useMemo(() => {
     const d = new Date(AHORA);
     d.setHours(0, 0, 0, 0);
     return d;
-  }, [AHORA]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diaClave]);
+  const horaActual = AHORA.getHours();
 
   const D = useMemo(() => buildData(HOY, nombre), [HOY, nombre]);
   // Christmas season (Thanksgiving to 7 Jan). ?navidad=1 / ?navidad=0 forces it on or off, for testing.
@@ -128,40 +146,16 @@ export const LifeProvider = ({ session, children }) => {
     onError: () => avisar("No se pudieron guardar los hábitos en la nube: quedan en este navegador"),
   });
 
-  // Salud: numbers sent from the iPhone by a Shortcut (function life-health) into life_health_days
-  const [saludDias, setSaludDias] = useState(undefined); // undefined = loading
-  const [saludToken, setSaludToken] = useState(false);
-  const [saludDlg, setSaludDlg] = useState(false);
-  const cargarSalud = useCallback(async () => {
-    try {
-      const desde = iso(masDias(HOY, -35));
-      const { data } = await supabase.from("life_health_days").select("fecha,pasos,sueno_horas,peso_kg,updated_at").gte("fecha", desde).order("fecha");
-      const { data: t } = await supabase.from("life_health_tokens").select("created_at").maybeSingle();
-      setSaludDias(Array.isArray(data) ? data : []);
-      setSaludToken(Boolean(t));
-    } catch {
-      setSaludDias([]);
-    }
-  }, [HOY]);
-  useEffect(() => {
-    cargarSalud();
-    const alVolver = () => {
-      if (!document.hidden) cargarSalud();
-    };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [cargarSalud, userId]);
-  // New ingest token: shown once, only its SHA-256 hash is stored (replaces the previous one)
-  const crearTokenSalud = useCallback(async () => {
-    const bytes = crypto.getRandomValues(new Uint8Array(32));
-    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-    const token_hash = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
-    const { error } = await supabase.from("life_health_tokens").upsert({ user_id: userId, token_hash, created_at: new Date().toISOString() });
-    if (error) return null;
-    setSaludToken(true);
-    return token;
-  }, [userId]);
+  // Tasks: the user's own to-do list (starts empty), one private document
+  const VACIO_TAREAS = useMemo(() => ({ version: 1, tareas: [] }), []);
+  const tareas = useDoc({
+    tabla: "life_tasks",
+    local: "tareas2",
+    valido: (d) => Boolean(d) && Array.isArray(d.tareas),
+    vacio: VACIO_TAREAS,
+    userId,
+    onError: () => avisar("No se pudieron guardar las tareas en la nube: quedan en este navegador"),
+  });
 
   // Goals of the year: the user's own list (starts empty), one private document
   const VACIO_OBJ = useMemo(() => ({ version: 1, objetivos: [] }), []);
@@ -309,7 +303,7 @@ export const LifeProvider = ({ session, children }) => {
     fetch(u, { signal: ctl.signal })
       .then((r) => r.json())
       .then((j) => {
-        const hAhora = AHORA.getHours();
+        const hAhora = horaActual;
         const horas = [];
         for (let k = 1; k <= 4; k++) {
           const h = Math.min(23, hAhora + k * 3 - 2);
@@ -337,7 +331,7 @@ export const LifeProvider = ({ session, children }) => {
       ctl.abort();
       clearTimeout(timer);
     };
-  }, [D.persona.lat, D.persona.lon, AHORA]);
+  }, [D.persona.lat, D.persona.lon, horaActual]);
 
   // Derived helpers
   const CAL = calReal || D.calendario;
@@ -373,8 +367,7 @@ export const LifeProvider = ({ session, children }) => {
 
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
-    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals,
-    salud: { dias: saludDias, conectado: saludToken, dlg: saludDlg, setDlg: setSaludDlg, crearToken: crearTokenSalud, recargar: cargarSalud },
+    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas,
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
     estado: { vence, gastos, nota, vistaCal, tema, fiesta },
     set: {

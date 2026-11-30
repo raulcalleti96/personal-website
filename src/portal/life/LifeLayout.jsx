@@ -4,7 +4,6 @@ import { supabase } from "../../supabaseClient";
 import { LifeProvider, useLife } from "./LifeContext";
 import { valido } from "./finance";
 import CalendarConnect from "./CalendarConnect";
-import HealthConnect from "./HealthConnect";
 import Nieve from "./Nieve";
 import Guirnalda from "./Guirnalda";
 import { DetalleCtx, Ico, diasEntre, desdeIso, hm, cuando } from "./util.jsx";
@@ -16,7 +15,7 @@ const BASE = [
   ["vence", "Lo que vence", "vence"],
   ["dinero", "Dinero", "dinero"],
   ["habitos", "Hábitos", "habitos"],
-  ["salud", "Salud", "salud"],
+  ["tareas", "Tareas", "tareas"],
   ["objetivos", "Objetivos", "objetivos"],
 ];
 const seccionesDe = (fin) => {
@@ -190,7 +189,6 @@ const Shell = () => {
         </div>
         {decora && <Nieve claro={claro} />}
         <CalendarConnect />
-        <HealthConnect />
         <div className={`aviso ${aviso ? "visible" : ""}`} role="status" aria-live="polite">{aviso}</div>
       </div>
     </DetalleCtx.Provider>
