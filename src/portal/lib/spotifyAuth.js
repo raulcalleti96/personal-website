@@ -33,7 +33,18 @@ export function getRedirectUri() {
   return `${window.location.origin}/clients/focus`;
 }
 
-export async function startSpotifyLogin() {
+const RETURN_KEY = "spotify_return_to";
+
+// Where to send the user once Spotify has sent them back to the redirect URI (Focus).
+export function takeSpotifyReturn() {
+  const to = sessionStorage.getItem(RETURN_KEY);
+  sessionStorage.removeItem(RETURN_KEY);
+  return to && to.startsWith("/") ? to : null;
+}
+
+// returnTo: optional in-app path to come back to after connecting (e.g. "/clients/life").
+export async function startSpotifyLogin(returnTo) {
+  if (typeof returnTo === "string") sessionStorage.setItem(RETURN_KEY, returnTo);
   const verifier = randomString();
   sessionStorage.setItem(VERIFIER_KEY, verifier);
   const challenge = await challengeFromVerifier(verifier);

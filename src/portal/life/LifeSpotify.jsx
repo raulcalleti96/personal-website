@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getTokens, getValidAccessToken, isSpotifyConfigured, disconnectSpotify } from "../lib/spotifyAuth";
+import { getTokens, getValidAccessToken, isSpotifyConfigured, disconnectSpotify, startSpotifyLogin } from "../lib/spotifyAuth";
 import { getCurrentlyPlaying } from "../lib/spotifyApi";
 
 const POLL_MS = 8000;
 
-// "Now playing" with a spinning vinyl, only when something is playing. Spotify is connected
-// once from Empire-Focus (same tokens), so here there is nothing to log into.
+// "Now playing" with a spinning vinyl, only when something is playing. It shares the Spotify
+// connection with Empire-Focus (same tokens); connecting from here comes back to Empire_Life.
 const LifeSpotify = () => {
   const [conectado, setConectado] = useState(() => Boolean(getTokens()));
   const [pista, setPista] = useState(null);
@@ -37,7 +36,11 @@ const LifeSpotify = () => {
 
   if (!isSpotifyConfigured()) return null;
   if (!conectado) {
-    return <Link to="/clients/focus" className="spotify-conectar">Conecta Spotify en Focus para ver qué suena</Link>;
+    return (
+      <button className="spotify-conectar" onClick={() => startSpotifyLogin("/clients/life")}>
+        Conectar Spotify para ver qué suena
+      </button>
+    );
   }
   if (!pista) return null;
 

@@ -5,6 +5,7 @@ import {
   isSpotifyConfigured,
   startSpotifyLogin,
   exchangeCodeForToken,
+  takeSpotifyReturn,
   getTokens,
   getValidAccessToken,
   disconnectSpotify,
@@ -27,7 +28,11 @@ export default function SpotifyVinyl() {
 
     window.history.replaceState(null, "", window.location.pathname);
     exchangeCodeForToken(code)
-      .then(() => setConnected(true))
+      .then(() => {
+        setConnected(true);
+        const back = takeSpotifyReturn(); // connected from Empire_Life: go back there
+        if (back) window.location.replace(back);
+      })
       .catch(() => {});
   }, []);
 
