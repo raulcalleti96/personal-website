@@ -25,8 +25,15 @@ const CalendarConnect = () => {
   }, [calDlg, fuentes]);
 
   const cambia = (i, campo, valor) => setLista((l) => l.map((f, k) => (k === i ? { ...f, [campo]: valor } : f)));
+  const [aviso, setAviso] = useState("");
   const guardar = async (ev) => {
     ev.preventDefault();
+    const publico = lista.find((f) => /\/public\/basic\.ics/i.test(f.url));
+    if (publico) {
+      setAviso(`"${publico.nombre || "Un calendario"}" tiene el enlace PÚBLICO (…/public/basic.ics), que solo funciona si el calendario es público. Necesitas la "Dirección secreta en formato iCal", que contiene …/private-…/basic.ics.`);
+      return;
+    }
+    setAviso("");
     setGuardando(true);
     const ok = await guardarFuentes(lista);
     setGuardando(false);
@@ -63,6 +70,7 @@ const CalendarConnect = () => {
           </div>
         ))}
         <button type="button" className="boton boton-suave" onClick={() => setLista((l) => [...l, vacia()])}><Ico n="mas" />Añadir otro calendario</button>
+        {aviso && <p className="cal-error">{aviso}</p>}
         {calEstado === "error" && calError && <p className="cal-error">{calError}</p>}
         <div className="modal-botones">
           <button type="button" className="boton boton-suave" onClick={() => setCalDlg(false)}>Cancelar</button>

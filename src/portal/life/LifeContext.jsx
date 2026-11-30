@@ -162,7 +162,17 @@ export const LifeProvider = ({ session, children }) => {
     setCalEstado("cargando");
     try {
       const { data: res, error } = await supabase.functions.invoke("life-calendar", { body: {} });
-      if (error || !Array.isArray(res?.fuentes)) throw new Error("function");
+      if (error) {
+        let det = error.message || "";
+        try {
+          const r = error.context; // the failed Response, when the function answered
+          if (r && typeof r.text === "function") det = `${r.status} ${(await r.text()).slice(0, 160)}`;
+        } catch {
+          /* keep the generic message */
+        }
+        throw new Error(det);
+      }
+      if (!Array.isArray(res?.fuentes)) throw new Error("respuesta inesperada");
       const { parseIcs } = await import("./icsParse");
       const desde = masDias(new Date(HOY.getFullYear(), HOY.getMonth(), 1), -7);
       const hasta = masDias(HOY, 60);
@@ -171,8 +181,15 @@ export const LifeProvider = ({ session, children }) => {
       const errores = [];
       src.forEach((f) => {
         const r = res.fuentes.find((x) => x.id === f.id);
-        if (r?.ok) eventos.push(...parseIcs(r.ics, cidDe(f), desde, hasta));
-        else errores.push(`${f.nombre}: ${r?.error || "sin respuesta"}`);
+        if (!r?.ok) {
+          errores.push(`${f.nombre}: ${r?.error || "sin respuesta"}`);
+          return;
+        }
+        try {
+          eventos.push(...parseIcs(r.ics, cidDe(f), desde, hasta));
+        } catch (e) {
+          errores.push(`${f.nombre}: no se pudo leer (${e.message})`);
+        }
       });
       const ahora = new Date();
       setCalReal({
@@ -183,8 +200,8 @@ export const LifeProvider = ({ session, children }) => {
       });
       setCalError(errores.join(" · "));
       setCalEstado(errores.length === src.length ? "error" : "ok");
-    } catch {
-      setCalError("No se pudo conectar con la función life-calendar");
+    } catch (e) {
+      setCalError(`No se pudo conectar con la función life-calendar${e?.message ? ` (${e.message})` : ""}`);
       setCalEstado("error");
     }
   }, [HOY]);
