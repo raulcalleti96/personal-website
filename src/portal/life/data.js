@@ -100,22 +100,6 @@ export const buildData = (hoy, nombre) => {
     { nombre: "Coche nuevo", tengo: 3150, meta: 9000, nota: "Entrada para 2028", color: "azul" },
   ];
 
-  const objetivos = [
-    { nombre: "Ahorrar 6.000 €", hecho: 5310, meta: 6000, unidad: "€", color: "verde" },
-    { nombre: "Leer 20 libros", hecho: 18, meta: 20, unidad: "libros", color: "ambar" },
-    { nombre: "Correr 600 km", hecho: 529, meta: 600, unidad: "km", color: "coral" },
-    { nombre: "Inglés: llegar al B2", hecho: 39, meta: 48, unidad: "lecciones", color: "azul" },
-    { nombre: "Bajar a 78 kg", hecho: 4.6, meta: 7, unidad: "kg", color: "violeta", desde: "Empecé en 85 kg" },
-  ];
-
-  const gente = [
-    { id: "mama", nombre: "Mamá", cada: 3, ultima: iso(dia(-2)), color: "#2ED39A" },
-    { id: "abuela", nombre: "Abuela Carmen", cada: 7, ultima: iso(dia(-12)), color: "#B39DFF" },
-    { id: "dani", nombre: "Dani", cada: 14, ultima: iso(dia(-5)), color: "#4FA377" },
-    { id: "laura", nombre: "Laura", cada: 14, ultima: iso(dia(-20)), color: "#A3E635" },
-    { id: "javi", nombre: "Javi", cada: 30, ultima: iso(dia(-41)), color: "#FFC24B" },
-  ];
-
   // Agenda de ejemplo (el día de hoy más las semanas de alrededor).
   const lunes = new Date(hoy);
   lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
@@ -182,5 +166,5 @@ export const buildData = (hoy, nombre) => {
     eventos,
   };
 
-  return { persona, vence, dinero, suscripciones, ahorro, objetivos, gente, calendario };
+  return { persona, vence, dinero, suscripciones, ahorro, calendario };
 };

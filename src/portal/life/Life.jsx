@@ -5,7 +5,7 @@ import { FinDinero, Plan, Devoluciones, Colchon } from "./FinanceCards";
 import CalendarCard from "./CalendarCard";
 import { Dinero, Suscripciones, Huchas } from "./MoneyCards";
 import { Habitos, Salud } from "./HabitsHealth";
-import { Vence, Objetivos, Gente, Datos, Nota } from "./LifeCards";
+import { Vence, Objetivos, Datos, Nota } from "./LifeCards";
 import { Ico } from "./util.jsx";
 
 const DETALLE = {
@@ -16,7 +16,6 @@ const DETALLE = {
   habitos: Habitos,
   salud: Salud,
   objetivos: Objetivos,
-  gente: Gente,
   ahorro: Huchas,
   plan: Plan,
   devoluciones: Devoluciones,
@@ -33,8 +32,8 @@ const DineroDetalle = () => {
 // /clients/life → the whole panel. With the real plan loaded the money cards show it,
 // otherwise the sample ones stay.
 const Life = () => {
-  const { fin, hab, salud } = useLife();
-  if (fin === undefined || !hab.listo || salud.dias === undefined) return null;
+  const { fin, hab, goals, salud } = useLife();
+  if (fin === undefined || !hab.listo || !goals.listo || salud.dias === undefined) return null;
   return (
     <>
       <Hero />
@@ -48,7 +47,6 @@ const Life = () => {
         <Salud />
         <Suscripciones />
         <Objetivos />
-        <Gente />
         {fin ? <Colchon /> : <Huchas />}
         <Datos />
         <Nota />

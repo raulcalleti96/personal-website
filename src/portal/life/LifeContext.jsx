@@ -73,7 +73,6 @@ export const LifeProvider = ({ session, children }) => {
 
   const [vence, setVence] = useState(() => read("vence", {}));
   const [gastos, setGastos] = useState(() => read("gastos", []));
-  const [gente, setGente] = useState(() => read("gente", {}));
   const [nota, setNota] = useState(() => read("nota", ""));
   const [vistaCal, setVistaCal] = useState(() => read("vistaCal", "semana"));
   const [tema, setTema] = useState(() => read("tema", "dark"));
@@ -163,6 +162,17 @@ export const LifeProvider = ({ session, children }) => {
     setSaludToken(true);
     return token;
   }, [userId]);
+
+  // Goals of the year: the user's own list (starts empty), one private document
+  const VACIO_OBJ = useMemo(() => ({ version: 1, objetivos: [] }), []);
+  const goals = useDoc({
+    tabla: "life_goals",
+    local: "objetivos2",
+    valido: (d) => Boolean(d) && Array.isArray(d.objetivos),
+    vacio: VACIO_OBJ,
+    userId,
+    onError: () => avisar("No se pudieron guardar los objetivos en la nube: quedan en este navegador"),
+  });
 
   const guardarFin = useCallback(
     (doc) => {
@@ -363,14 +373,13 @@ export const LifeProvider = ({ session, children }) => {
 
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
-    fin, editarFin, importarFin, venceItems, toggleVence, hab,
+    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals,
     salud: { dias: saludDias, conectado: saludToken, dlg: saludDlg, setDlg: setSaludDlg, crearToken: crearTokenSalud, recargar: cargarSalud },
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
-    estado: { vence, gastos, gente, nota, vistaCal, tema, fiesta },
+    estado: { vence, gastos, nota, vistaCal, tema, fiesta },
     set: {
       vence: (v) => guardar("vence", v, setVence),
       gastos: (v) => guardar("gastos", v, setGastos),
-      gente: (v) => guardar("gente", v, setGente),
       nota: (v) => guardar("nota", v, setNota),
       vistaCal: (v) => guardar("vistaCal", v, setVistaCal),
       tema: (v) => guardar("tema", v, setTema),

@@ -359,7 +359,7 @@
 .life .hab-cifras strong { font-family: var(--f-serif); font-weight: 400; font-size: 28px; line-height: 1.1; }
 .life .hab-cifras strong span { font-family: var(--f-ui); font-size: 13px; color: var(--texto-2); }
 .life .hab-cifras em { display: block; font-style: normal; font-size: 11.5px; color: var(--texto-2); }
-.life .salud-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.life .salud-tres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .life .mini { background: var(--tarjeta-2); border-radius: 15px; padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .life .mini small { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--texto-3); font-weight: 600; }
 .life .mini small .ico { width: 14px; height: 14px; }
@@ -681,3 +681,12 @@
 .life .copiable { display: flex; gap: 8px; align-items: stretch; }
 .life .copiable code { flex: 1; min-width: 0; background: var(--tarjeta-2); border: 1px solid var(--borde-2); border-radius: 11px; padding: 9px 11px; font-size: 12px; word-break: break-all; user-select: all; }
 .life .cal-ayuda code { background: var(--tarjeta-2); padding: 1px 5px; border-radius: 6px; font-size: 11.5px; }
+
+/* ── Objetivos propios ───────────────────────────────────── */
+.life .t-objetivos { grid-column: span 8; }
+.life .obj-valor { display: inline-flex; align-items: center; gap: 8px; }
+.life .obj-editar { width: 28px; height: 28px; border-radius: 9px; border: 1px solid var(--borde-2); background: var(--tarjeta-2); color: var(--texto-2); display: grid; place-items: center; padding: 0; }
+.life .obj-editar:hover { color: var(--texto); border-color: var(--texto-3); }
+.life .obj-editar .ico { width: 15px; height: 15px; }
+.life .t-objetivos .t-cabeza .segmento button { padding: 5px 11px; }
+@media (max-width: 1320px) { .life .t-objetivos { grid-column: span 1; } }

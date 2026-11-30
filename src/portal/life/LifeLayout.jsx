@@ -18,7 +18,6 @@ const BASE = [
   ["habitos", "Hábitos", "habitos"],
   ["salud", "Salud", "salud"],
   ["objetivos", "Objetivos", "objetivos"],
-  ["gente", "Gente", "gente"],
 ];
 const seccionesDe = (fin) => {
   if (!fin) return BASE;

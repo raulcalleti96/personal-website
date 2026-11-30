@@ -54,7 +54,7 @@ const HealthConnect = () => {
     <dialog className="modal ancho" ref={dlg} onClose={cierra}>
       <h3>Conectar Apple Salud</h3>
       <p className="cal-ayuda">
-        Un atajo de tu iPhone lee tus pasos, tu sueño y tu peso de Salud y los envía aquí, una vez al día. Los datos van de tu iPhone a tu cuenta, sin pasar por terceros.
+        Un atajo de tu iPhone lee tus pasos y tu peso de Salud y los envía aquí, una vez al día. Los datos van de tu iPhone a tu cuenta, sin pasar por terceros.
       </p>
 
       <div className="salud-paso">
@@ -85,10 +85,9 @@ const HealthConnect = () => {
           <li>Abre <b>Atajos</b> → <b>+</b> (nuevo atajo) y llámalo «Salud a Empire_Life».</li>
           <li>Añade <b>Buscar muestras de Salud</b>: Tipo <b>Pasos</b>, Fecha de inicio <b>es hoy</b>. Después <b>Calcular estadísticas</b> → <b>Suma</b>. Renombra el resultado a «Pasos».</li>
           <li>Otra <b>Buscar muestras de Salud</b>: Tipo <b>Peso corporal</b>, ordenar por fecha de inicio (la más reciente), límite <b>1</b>. Después <b>Calcular estadísticas</b> → <b>Promedio</b>. Renómbralo «Peso».</li>
-          <li>Otra <b>Buscar muestras de Salud</b>: Tipo <b>Sueño</b>, Fecha de inicio <b>en los últimos 1 día</b> y quita las muestras «En la cama» y «Despierto». Suma sus duraciones en horas y renómbralo «Sueño». Este es el paso más delicado: si ves otras opciones, mándame una captura y lo ajustamos.</li>
           <li>Añade <b>Obtener contenido de URL</b>: la dirección del paso 2, Método <b>POST</b>.
             Encabezados: <code>x-life-token</code> = tu token y <code>Content-Type</code> = <code>application/json</code>.
-            Cuerpo de la solicitud: <b>JSON</b> con tres campos de tipo número: <code>pasos</code> (variable Pasos), <code>peso_kg</code> (variable Peso) y <code>sueno_horas</code> (variable Sueño).</li>
+            Cuerpo de la solicitud: <b>JSON</b> con dos campos de tipo número: <code>pasos</code> (variable Pasos) y <code>peso_kg</code> (variable Peso).</li>
           <li>Para que corra solo: <b>Atajos → Automatización → + → Hora del día</b> (por ejemplo 23:00, a diario) → <b>Ejecutar atajo</b> → elige este → <b>Ejecutar inmediatamente</b>.</li>
         </ol>
         <p style={{ marginTop: 8 }}>

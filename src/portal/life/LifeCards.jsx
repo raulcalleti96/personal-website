@@ -4,7 +4,7 @@ import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
 import { useHabitos } from "./HabitsHealth";
 import { cicloActual, devolucionesResumen, gastosDelCiclo, paraVivir, planFilas } from "./finance";
-import { Cabecera, Chip, Ico, DIAS, MESES, cap, colorVar, cuando, desdeIso, diasEntre, eur, fechaCorta, iso } from "./util.jsx";
+import { Cabecera, Chip, Ico, DIAS, MESES, cap, colorVar, desdeIso, diasEntre, eur, fechaCorta, num } from "./util.jsx";
 
 // ── Lo que vence ───────────────────────────────────────
 export const Vence = ({ detalle = false }) => {
@@ -51,72 +51,142 @@ export const Vence = ({ detalle = false }) => {
   );
 };
 
-// ── Objetivos ──────────────────────────────────────────
+// ── Objetivos del año ──────────────────────────────────
+const COLORES_OBJ = [["coral", "Esmeralda"], ["azul", "Pino"], ["verde", "Lima"], ["violeta", "Violeta"], ["ambar", "Ámbar"], ["rosa", "Rosa"], ["cian", "Cian"]];
+const UNIDADES = ["€", "kg", "km", "libros", "lecciones", "veces", "días", "horas"];
+const fmtObj = (n, unidad) =>
+  unidad === "€" ? eur(n) : unidad === "kg" ? `${String(Math.round(n * 10) / 10).replace(".", ",")} kg` : `${num(Math.round(n * 10) / 10)}${unidad ? " " + unidad : ""}`;
+const aNumero = (t) => parseFloat(String(t).replace(/\./g, "").replace(",", "."));
+
 export const Objetivos = () => {
-  const { D, HOY } = useLife();
-  const inicioAno = new Date(HOY.getFullYear(), 0, 1);
-  const ritmo = (HOY - inicioAno) / (new Date(HOY.getFullYear() + 1, 0, 1) - inicioAno);
+  const { HOY, goals, avisar } = useLife();
+  const anioActual = HOY.getFullYear();
+  const [anio, setAnio] = useState(anioActual);
+  const dlgNuevo = useRef(null);
+  const dlgEdit = useRef(null);
+  const [nuevo, setNuevo] = useState({ nombre: "", meta: "", unidad: "", color: "coral" });
+  const [edit, setEdit] = useState(null);
+  const lista = goals.doc.objetivos.filter((o) => o.anio === anio);
+
+  // Share of the year that has gone by: 0 for next year, 1 for a past one
+  const ritmo = anio > anioActual ? 0 : anio < anioActual ? 1 : (HOY - new Date(anio, 0, 1)) / (new Date(anio + 1, 0, 1) - new Date(anio, 0, 1));
+
+  const abreNuevo = () => {
+    setNuevo({ nombre: "", meta: "", unidad: "", color: "coral" });
+    dlgNuevo.current.showModal();
+  };
+  const crea = (ev) => {
+    ev.preventDefault();
+    const meta = aNumero(nuevo.meta);
+    const nombre = nuevo.nombre.trim();
+    if (!nombre || !(meta > 0)) return avisar("Pon un nombre y una meta mayor que 0");
+    goals.editar((d) => ({ ...d, objetivos: [...d.objetivos, { id: "o" + Date.now().toString(36), nombre, meta, hecho: 0, unidad: nuevo.unidad.trim(), color: nuevo.color, anio }] }));
+    dlgNuevo.current.close();
+    avisar("Objetivo creado");
+  };
+  const abreEdit = (o) => {
+    setEdit({ ...o, hechoTxt: String(o.hecho).replace(".", ","), confirmar: false });
+    setTimeout(() => dlgEdit.current?.showModal(), 0);
+  };
+  const guarda = (ev) => {
+    ev.preventDefault();
+    const hecho = aNumero(edit.hechoTxt);
+    if (!(hecho >= 0)) return avisar("Pon un número, por ejemplo 12,5");
+    goals.editar((d) => ({ ...d, objetivos: d.objetivos.map((o) => (o.id === edit.id ? { ...o, hecho } : o)) }));
+    dlgEdit.current.close();
+  };
+  const borra = () => {
+    if (!edit.confirmar) return setEdit({ ...edit, confirmar: true });
+    goals.editar((d) => ({ ...d, objetivos: d.objetivos.filter((o) => o.id !== edit.id) }));
+    dlgEdit.current.close();
+    avisar("Objetivo borrado");
+  };
+
   return (
     <Tarjeta id="objetivos" className="t-objetivos">
-      <Cabecera icono="objetivos" titulo={`Objetivos ${HOY.getFullYear()}`}><Chip>Ejemplo</Chip><Chip><i className="marca-ritmo" />dónde deberías ir hoy</Chip></Cabecera>
-      <ul className="obj-lista">
-        {D.objetivos.map((o, i) => {
-          const p = o.hecho / o.meta;
-          const falta = o.meta * ritmo - o.hecho;
-          const fmt = (n) =>
-            o.unidad === "€" ? eur(n) : o.unidad === "kg" ? `${String(Math.round(n * 10) / 10).replace(".", ",")} kg` : `${Math.ceil(n - 0.001)} ${o.unidad}`;
-          return (
-            <li key={o.nombre} style={{ "--i": i, "--c": colorVar(o.color) }}>
-              <div className="obj-cab"><b>{o.nombre}</b><strong>{fmt(o.hecho)}</strong></div>
-              <div className="obj-barra"><span style={{ "--p": Math.min(1, p) }} /><i style={{ left: `${ritmo * 100}%` }} /></div>
-              <div className="obj-pie">
-                <em className={falta <= 0 ? "bien" : "mal"}>{falta <= 0 ? "Vas por delante" : `Te faltan ${fmt(falta)} para ir al día`}</em>
-                <small>{o.desde ? o.desde + " · " : ""}meta: {fmt(o.meta)}</small>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </Tarjeta>
-  );
-};
+      <Cabecera icono="objetivos" titulo={`Objetivos ${anio}`}>
+        <div className="segmento" role="tablist">
+          {[anioActual, anioActual + 1].map((a) => (
+            <button key={a} role="tab" aria-selected={anio === a} onClick={() => setAnio(a)}>{a}</button>
+          ))}
+        </div>
+        <button className="boton boton-fuerte" onClick={abreNuevo}><Ico n="mas" />Objetivo</button>
+      </Cabecera>
+      {lista.length === 0 ? (
+        <div className="hab-vacio">
+          <Ico n="objetivos" />
+          <p><b>{anio > anioActual ? `Aún no has fijado objetivos para ${anio}.` : `Aún no tienes objetivos para ${anio}.`}</b> Ponte una meta con número (ahorrar 6.000 €, leer 20 libros, correr 600 km…) y ve apuntando tu progreso.</p>
+          <button className="boton boton-suave" onClick={abreNuevo}><Ico n="mas" />Crear un objetivo</button>
+        </div>
+      ) : (
+        <ul className="obj-lista">
+          {lista.map((o, i) => {
+            const p = o.hecho / o.meta;
+            const falta = o.meta * ritmo - o.hecho;
+            return (
+              <li key={o.id} style={{ "--i": i, "--c": colorVar(o.color) }}>
+                <div className="obj-cab">
+                  <b>{o.nombre}</b>
+                  <span className="obj-valor"><strong>{fmtObj(o.hecho, o.unidad)}</strong>
+                    <button className="obj-editar" onClick={() => abreEdit(o)} title="Actualizar el progreso" aria-label={`Actualizar ${o.nombre}`}><Ico n="nota" /></button>
+                  </span>
+                </div>
+                <div className="obj-barra"><span style={{ "--p": Math.min(1, p) }} />{ritmo > 0 && ritmo < 1 && <i style={{ left: `${ritmo * 100}%` }} />}</div>
+                <div className="obj-pie">
+                  <em className={p >= 1 || falta <= 0 ? "bien" : "mal"}>
+                    {p >= 1 ? "¡Conseguido!" : ritmo === 0 ? `Empieza el 1 de enero de ${anio}` : falta <= 0 ? "Vas por delante" : `Te faltan ${fmtObj(falta, o.unidad)} para ir al día`}
+                  </em>
+                  <small>meta: {fmtObj(o.meta, o.unidad)}</small>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-// ── Gente que importa ──────────────────────────────────
-export const Gente = () => {
-  const { D, HOY, eventos, estado, set, avisar } = useLife();
-  const ultimaVez = (g) => desdeIso(estado.gente[g.id] || g.ultima);
-  const cumples = eventos.filter((e) => e.calendario === "cumples" && e.ini >= HOY).slice(0, 3);
-  const lista = [...D.gente].sort((a, b) => diasEntre(ultimaVez(b), HOY) - b.cada - (diasEntre(ultimaVez(a), HOY) - a.cada));
-  const toca = lista.filter((g) => diasEntre(ultimaVez(g), HOY) > g.cada).length;
-  const cada = (n) => (n === 1 ? "Cada día" : n === 7 ? "Cada semana" : n === 14 ? "Cada 2 semanas" : n === 30 ? "Cada mes" : `Cada ${n} días`);
-  return (
-    <Tarjeta id="gente" className="t-gente">
-      <Cabecera icono="gente" titulo="Gente que importa"><Chip>Ejemplo</Chip><Chip cls={toca ? "chip-aviso" : "chip-bien"}>{toca ? `${toca} por llamar` : "Al día"}</Chip></Cabecera>
-      <ul className="gente-lista">
-        {lista.map((g, i) => {
-          const n = diasEntre(ultimaVez(g), HOY);
-          return (
-            <li key={g.id} style={{ "--i": i }}>
-              <span className="avatar-g" style={{ "--c": g.color }}>{g.nombre[0]}</span>
-              <div><b>{g.nombre}</b><small>{cada(g.cada)}</small></div>
-              <span className={`gente-cuando ${n > g.cada ? "tarde" : ""}`}>{n === 0 ? "Hoy" : n === 1 ? "Ayer" : `Hace ${n} días`}</span>
-              <button
-                className={`boton-llamar ${n === 0 ? "si" : ""}`}
-                onClick={() => { set.gente({ ...estado.gente, [g.id]: iso(HOY) }); avisar("Apuntado: habéis hablado hoy"); }}
-                aria-label={`Ya he hablado con ${g.nombre}`}
-              >
-                <Ico n={n === 0 ? "check" : "telefono"} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="cumples">
-        <h3><Ico n="regalo" />Próximos cumpleaños</h3>
-        {cumples.map((c) => (
-          <span key={c.inicio}>{c.titulo.replace("Cumple de ", "")} <b>{cuando(diasEntre(HOY, c.ini), HOY)}</b></span>
-        ))}
-      </div>
+      <dialog className="modal" ref={dlgNuevo}>
+        <form method="dialog" onSubmit={crea}>
+          <h3>Nuevo objetivo de {anio}</h3>
+          <label>¿Qué quieres conseguir?
+            <input value={nuevo.nombre} onChange={(e) => { const v = e.target.value; setNuevo((n) => ({ ...n, nombre: v })); }} required maxLength={50} placeholder="Leer 20 libros" autoComplete="off" />
+          </label>
+          <label>Meta (número)
+            <input value={nuevo.meta} onChange={(e) => { const v = e.target.value; setNuevo((n) => ({ ...n, meta: v })); }} required inputMode="decimal" placeholder="20" autoComplete="off" />
+          </label>
+          <label>Unidad (opcional)
+            <input value={nuevo.unidad} onChange={(e) => { const v = e.target.value; setNuevo((n) => ({ ...n, unidad: v })); }} list="unidades-objetivo" maxLength={14} placeholder="libros, €, km…" autoComplete="off" />
+            <datalist id="unidades-objetivo">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
+          </label>
+          <div className="hab-opciones">
+            <span>Color</span>
+            <div className="hab-colores">
+              {COLORES_OBJ.map(([v, t]) => (
+                <button type="button" key={v} className={nuevo.color === v ? "sel" : ""} style={{ "--c": colorVar(v) }} onClick={() => setNuevo((x) => ({ ...x, color: v }))} title={t} aria-label={t} aria-pressed={nuevo.color === v} />
+              ))}
+            </div>
+          </div>
+          <div className="modal-botones">
+            <button type="button" className="boton boton-suave" onClick={() => dlgNuevo.current.close()}>Cancelar</button>
+            <button type="submit" className="boton boton-fuerte">Crear</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog className="modal" ref={dlgEdit} onClose={() => setEdit(null)}>
+        {edit && (
+          <form method="dialog" onSubmit={guarda}>
+            <h3>{edit.nombre}</h3>
+            <p className="nota-pie" style={{ marginTop: 0, marginBottom: 12 }}>Meta: {fmtObj(edit.meta, edit.unidad)} · {edit.anio}</p>
+            <label>Lo que llevas{edit.unidad ? ` (${edit.unidad})` : ""}
+              <input value={edit.hechoTxt} onChange={(e) => { const v = e.target.value; setEdit((x) => ({ ...x, hechoTxt: v })); }} required inputMode="decimal" autoComplete="off" />
+            </label>
+            <div className="modal-botones">
+              <button type="button" className="boton boton-suave" onClick={borra} style={edit.confirmar ? { color: "var(--rojo)" } : undefined}>{edit.confirmar ? "¿Seguro? Borrar" : "Borrar objetivo"}</button>
+              <button type="submit" className="boton boton-fuerte">Guardar</button>
+            </div>
+          </form>
+        )}
+      </dialog>
     </Tarjeta>
   );
 };
@@ -148,12 +218,6 @@ export const Datos = () => {
     const prev = total + ((total - gastos.filter((g) => g.importe >= 300).reduce((s, g) => s + g.importe, 0)) / HOY.getDate()) * (diasMes - HOY.getDate());
     const dif = D.dinero.presupuesto - prev;
     frases.push(["dinero", <>A este ritmo cierras {MESES[HOY.getMonth()]} en <b>{eur(prev)}</b>: {dif >= 0 ? `${eur(dif)} por debajo` : `${eur(-dif)} por encima`} del presupuesto.</>, dif >= 0 ? "verde" : "rojo"]);
-    const ultimaVez = (g) => desdeIso(estado.gente[g.id] || g.ultima);
-    const olvidada = D.gente.map((g) => ({ g, n: diasEntre(ultimaVez(g), HOY) })).filter((x) => x.n > x.g.cada).sort((a, b) => b.n / b.g.cada - a.n / a.g.cada)[0];
-    if (olvidada) {
-      const nom = olvidada.g.nombre.toLowerCase().startsWith("abuela") ? "la abuela" : olvidada.g.nombre;
-      frases.push(["telefono", <>Hace <b>{olvidada.n} días</b> que no hablas con {nom}.</>, "coral"]);
-    }
     const alMes = D.suscripciones.reduce((s, x) => s + (x.cada === "año" ? x.precio / 12 : x.precio), 0);
     frases.push(["suscripciones", <>Tus suscripciones son <b>{Math.round((alMes / D.dinero.presupuesto) * 100)} %</b> de lo que gastas al mes.</>, "ambar"]);
   }

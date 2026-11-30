@@ -181,7 +181,6 @@ export const Habitos = () => {
   );
 };
 
-const SUENO_META = 7.5;
 const PASOS_META = 8000;
 
 export const Salud = () => {
@@ -191,34 +190,32 @@ export const Salud = () => {
   const coma = (n) => String(n).replace(".", ",");
   const cita = eventos.find((e) => e.calendario === "salud" && e.ini >= AHORA && !/gimnasio/i.test(e.titulo));
 
-  if (!dias.length) {
+  if (!dias.some((d) => d.pasos != null || d.peso_kg != null)) {
     return (
       <Tarjeta id="salud" className="t-salud">
         <Cabecera icono="salud" titulo="Salud" />
         <div className="hab-vacio">
           <Ico n="salud" />
-          <p><b>Conecta Apple Salud.</b> Un atajo de tu iPhone envía cada día tus pasos, tu sueño y tu peso, y aquí verás tu semana y tu evolución.</p>
+          <p><b>Conecta Apple Salud.</b> Un atajo de tu iPhone envía cada día tus pasos y tu peso, y aquí verás tu semana y tu evolución.</p>
           <button className="boton boton-suave" onClick={() => salud.setDlg(true)}><Ico n="enlace" />{salud.conectado ? "Ver cómo se conecta" : "Conectar Apple Salud"}</button>
         </div>
       </Tarjeta>
     );
   }
 
-  // Last 14 nights (the night that ends on each day) and last 30 days of weight
-  const noches = Array.from({ length: 14 }, (_, i) => {
+  // Steps of the last 14 days and weight of the last 30
+  const pasosDias = Array.from({ length: 14 }, (_, i) => {
     const f = iso(masDias(HOY, i - 13));
-    return { fecha: f, horas: Number(porFecha.get(f)?.sueno_horas ?? 0) };
+    return { fecha: f, pasos: Number(porFecha.get(f)?.pasos ?? 0) };
   });
-  const ultimas7 = noches.slice(-7).filter((n) => n.horas > 0);
-  const medio = ultimas7.length ? ultimas7.reduce((s, n) => s + n.horas, 0) / ultimas7.length : null;
   const pesos = dias.filter((d) => d.peso_kg != null && d.fecha >= iso(masDias(HOY, -30))).map((d) => ({ fecha: d.fecha, kg: Number(d.peso_kg) }));
   const pesoHoy = pesos.length ? pesos[pesos.length - 1].kg : null;
   const delta = pesos.length > 1 ? pesoHoy - pesos[0].kg : null;
   const pa = pesos.length > 1 ? area(pesos.map((p) => ({ x: Math.max(0, Math.min(1, diasEntre(masDias(HOY, -30), desdeIso(p.fecha)) / 30)), y: p.kg })), { ancho: 300, alto: 70, color: "var(--violeta)", id: "peso" }) : null;
   const pasosHoy = Number(porFecha.get(iso(HOY))?.pasos ?? 0);
+  const conPasos = pasosDias.filter((d) => d.pasos > 0);
+  const mediaPasos = conPasos.length ? conPasos.reduce((s, d) => s + d.pasos, 0) / conPasos.length : null;
   const ultima = dias[dias.length - 1];
-  const hh = medio === null ? null : Math.floor(medio);
-  const mm = medio === null ? null : Math.round((medio - hh) * 60);
 
   return (
     <Tarjeta id="salud" className="t-salud">
@@ -227,18 +224,13 @@ export const Salud = () => {
         <button className="boton-icono" onClick={() => salud.setDlg(true)} title="Ajustes de Apple Salud" aria-label="Ajustes de Apple Salud"><Ico n="enlace" /></button>
       </Cabecera>
       <div className="salud-tres">
-        <div className="mini">
-          <small><Ico n="luna" />Sueño medio</small>
-          {medio === null ? <strong>—</strong> : <strong>{hh}<span>h</span> {String(mm).padStart(2, "0")}</strong>}
-          <em>{medio === null ? "Sin datos esta semana" : medio >= SUENO_META ? `Bien · meta ${coma(SUENO_META)} h` : `Te faltan ${Math.round((SUENO_META - medio) * 60)} min`}</em>
-        </div>
         <div className="mini mini-anillo">
           <small><Ico n="pasos" />Pasos hoy</small>
           <div className="mini-fila">
             <Anillo valor={pasosHoy / PASOS_META} tam={40} grosor={5} color="var(--verde)" />
             <div><strong><Cuenta valor={pasosHoy} /></strong></div>
           </div>
-          <em>de {num(PASOS_META)}</em>
+          <em>{mediaPasos === null ? `de ${num(PASOS_META)}` : `de ${num(PASOS_META)} · media ${num(Math.round(mediaPasos))}`}</em>
         </div>
         <div className="mini">
           <small><Ico n="salud" />Peso</small>
@@ -247,7 +239,7 @@ export const Salud = () => {
         </div>
       </div>
       <div className="salud-graf">
-        <div><small>Últimas 14 noches</small><Barras datos={noches.map((x) => ({ valor: x.horas, clase: x.horas >= SUENO_META ? "bien" : "", titulo: x.horas ? x.horas + " h" : "sin datos" }))} alto={150} meta={SUENO_META} max={9} /></div>
+        <div><small>Pasos, últimos 14 días</small><Barras datos={pasosDias.map((x) => ({ valor: x.pasos, clase: x.pasos >= PASOS_META ? "bien" : "", titulo: x.pasos ? num(x.pasos) + " pasos" : "sin datos" }))} alto={150} meta={PASOS_META} max={Math.max(PASOS_META * 1.25, ...pasosDias.map((d) => d.pasos))} /></div>
         <div><small>Peso, 30 días</small><div className="peso-graf">{pa ? pa.svg() : <p className="nota-pie" style={{ marginTop: 0 }}>Hacen falta al menos dos pesos para dibujar la línea.</p>}</div></div>
       </div>
       {cita && (
