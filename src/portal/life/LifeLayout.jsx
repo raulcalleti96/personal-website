@@ -4,6 +4,8 @@ import { supabase } from "../../supabaseClient";
 import { LifeProvider, useLife } from "./LifeContext";
 import { valido } from "./finance";
 import CalendarConnect from "./CalendarConnect";
+import Nieve from "./Nieve";
+import Guirnalda from "./Guirnalda";
 import { DetalleCtx, Ico, diasEntre, desdeIso, hm, cuando } from "./util.jsx";
 import "./life.css";
 
@@ -24,7 +26,7 @@ const seccionesDe = (fin) => {
 };
 
 const Lateral = ({ detalle, seccion }) => {
-  const { D, HOY, AHORA, estado, set, fin, CAL, calEstado, calError, setCalDlg } = useLife();
+  const { D, HOY, AHORA, estado, set, fin, CAL, calEstado, calError, setCalDlg, navidad } = useLife();
   const SECCIONES = seccionesDe(fin);
   const navigate = useNavigate();
   const [activo, setActivo] = useState("hoy");
@@ -100,6 +102,11 @@ const Lateral = ({ detalle, seccion }) => {
           <small>Quedan {diasEntre(HOY, finAno)} días</small>
         </div>
         <div className="lateral-enlaces">
+          {navidad && (
+            <button onClick={() => set.fiesta(!estado.fiesta)} title="Nieve y guirnaldas hasta el 7 de enero">
+              <Ico n="copo" /><span>{estado.fiesta ? "Quitar la nieve" : "Poner la nieve"}</span>
+            </button>
+          )}
           <Link to="/clients/select"><Ico n="apps" /><span>Cambiar de espacio</span></Link>
           <button className="salir" onClick={salir}><Ico n="salir" /><span>Cerrar sesión</span></button>
         </div>
@@ -120,7 +127,8 @@ const Lateral = ({ detalle, seccion }) => {
 };
 
 const Shell = () => {
-  const { estado, set, aviso, reset, importarFin, avisar, fin } = useLife();
+  const { estado, set, aviso, reset, importarFin, avisar, fin, navidad } = useLife();
+  const decora = navidad && estado.fiesta;
   const fichero = useRef(null);
   const { pathname } = useLocation();
   const { session } = useOutletContext();
@@ -138,7 +146,7 @@ const Shell = () => {
 
   return (
     <DetalleCtx.Provider value={detalle}>
-      <div className={`life ${listo ? "listo" : ""}`} data-theme={estado.tema}>
+      <div className={`life ${listo ? "listo" : ""} ${decora ? "nevado" : ""}`} data-theme={estado.tema}>
         <Lateral detalle={detalle} seccion={seccion} />
         <div style={{ minWidth: 0 }}>
           <div className="movil-barra">
@@ -149,6 +157,7 @@ const Shell = () => {
             </div>
           </div>
           <main className="principal">
+            {decora && <Guirnalda />}
             <Outlet context={{ session }} />
             <footer className="pie">
               <span>Empire_Life · {fin ? "Tu plan de finanzas está guardado en tu cuenta" : "Datos de ejemplo"}</span>
@@ -179,6 +188,7 @@ const Shell = () => {
             </footer>
           </main>
         </div>
+        {decora && <Nieve claro={claro} />}
         <CalendarConnect />
         <div className={`aviso ${aviso ? "visible" : ""}`} role="status" aria-live="polite">{aviso}</div>
       </div>

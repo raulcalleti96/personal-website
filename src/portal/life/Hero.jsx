@@ -1,5 +1,8 @@
 import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
+import Reloj from "./Reloj";
+import LifeSpotify from "./LifeSpotify";
+import foto from "../../assets/life/navidad-nueva-york.jpg";
 import { Ico, DIAS, MESES, cap, cuando, desdeIso, diasEntre, duracion, hm, iso, semanaIso } from "./util.jsx";
 
 const textoTiempo = (c) =>
@@ -100,7 +103,8 @@ const Hero = () => {
 
   return (
     <Tarjeta id="hoy" className="hero" data-franja={franja} aria-label="Hoy">
-      <div className="hero-fondo" aria-hidden="true"><i /><i /><i /></div>
+      <div className="hero-foto" aria-hidden="true" style={{ backgroundImage: `url(${foto})` }} />
+      <div className="hero-velo" aria-hidden="true" />
       <div className="hero-cuerpo">
         <div className="hero-texto">
           <p className="hero-fecha">{cap(DIAS[HOY.getDay()])}, {HOY.getDate()} de {MESES[HOY.getMonth()]} · semana {semanaIso(HOY)}</p>
@@ -108,6 +112,10 @@ const Hero = () => {
           <ul className="resumen">
             {lineas.map((l, i) => <li key={i} style={{ "--i": i }}>{l}</li>)}
           </ul>
+        </div>
+        <div className="hero-centro">
+          <Reloj />
+          <LifeSpotify />
         </div>
         <div className="tiempo" title={t.ejemplo ? "Tiempo de ejemplo" : "Tiempo de Open-Meteo"}>
           <div className="tiempo-ahora">
@@ -125,6 +133,7 @@ const Hero = () => {
         </div>
       </div>
       <LineaDelDia libre={libre} deHoy={deHoy} />
+      <a className="hero-credito" href="https://unsplash.com/es/fotos/ev0lnT_qseg" target="_blank" rel="noreferrer">Foto: Kaydn Ito · Unsplash</a>
       <div className="hero-foco"><Ico n="objetivos" /><span>Foco de la semana: <b>{D.persona.foco}</b></span></div>
     </Tarjeta>
   );

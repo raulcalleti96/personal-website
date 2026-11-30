@@ -89,12 +89,12 @@ export const buildData = (hoy, nombre) => {
     return iso(d);
   };
   const suscripciones = [
-    { nombre: "Gimnasio", precio: 39.9, cada: "mes", cobro: proximo(1), color: "#3DD68C", letra: "G" },
-    { nombre: "Fibra y móvil", precio: 45, cada: "mes", cobro: proximo(9), color: "#6E9BFF", letra: "F" },
-    { nombre: "Claude Pro", precio: 18, cada: "mes", cobro: proximo(15), color: "#E8875B", letra: "C" },
-    { nombre: "Netflix", precio: 13.99, cada: "mes", cobro: proximo(5), color: "#E5484D", letra: "N" },
+    { nombre: "Gimnasio", precio: 39.9, cada: "mes", cobro: proximo(1), color: "#A3E635", letra: "G" },
+    { nombre: "Fibra y móvil", precio: 45, cada: "mes", cobro: proximo(9), color: "#4FA377", letra: "F" },
+    { nombre: "Claude Pro", precio: 18, cada: "mes", cobro: proximo(15), color: "#2ED39A", letra: "C" },
+    { nombre: "Netflix", precio: 13.99, cada: "mes", cobro: proximo(5), color: "#8FBF9A", letra: "N" },
     { nombre: "Spotify", precio: 11.99, cada: "mes", cobro: proximo(9), color: "#1DB954", letra: "S" },
-    { nombre: "iCloud 200 GB", precio: 2.99, cada: "mes", cobro: proximo(22), color: "#8EA6C8", letra: "i" },
+    { nombre: "iCloud 200 GB", precio: 2.99, cada: "mes", cobro: proximo(22), color: "#7FB3A0", letra: "i" },
     { nombre: "Amazon Prime", precio: 49.9, cada: "año", cobro: iso(dia(19)), color: "#FFB648", letra: "A" },
   ];
 
@@ -142,10 +142,10 @@ export const buildData = (hoy, nombre) => {
   ];
 
   const gente = [
-    { id: "mama", nombre: "Mamá", cada: 3, ultima: iso(dia(-2)), color: "#FF8A65" },
+    { id: "mama", nombre: "Mamá", cada: 3, ultima: iso(dia(-2)), color: "#2ED39A" },
     { id: "abuela", nombre: "Abuela Carmen", cada: 7, ultima: iso(dia(-12)), color: "#B39DFF" },
-    { id: "dani", nombre: "Dani", cada: 14, ultima: iso(dia(-5)), color: "#6E9BFF" },
-    { id: "laura", nombre: "Laura", cada: 14, ultima: iso(dia(-20)), color: "#3DD68C" },
+    { id: "dani", nombre: "Dani", cada: 14, ultima: iso(dia(-5)), color: "#4FA377" },
+    { id: "laura", nombre: "Laura", cada: 14, ultima: iso(dia(-20)), color: "#A3E635" },
     { id: "javi", nombre: "Javi", cada: 30, ultima: iso(dia(-41)), color: "#FFC24B" },
   ];
 

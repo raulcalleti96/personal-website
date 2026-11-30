@@ -111,7 +111,7 @@ export const proximoCobro = (dia, HOY) => {
   if (d < HOY) d = pon(HOY.getFullYear(), HOY.getMonth() + 1);
   return iso(d);
 };
-const PALETA = ["#6E9BFF", "#E8875B", "#3DD68C", "#B39DFF", "#FFC24B", "#4FD1E8", "#FF6FA5", "#8A93A6"];
+const PALETA = ["#4FA377", "#2ED39A", "#A3E635", "#B39DFF", "#FFC24B", "#4FD1E8", "#8FBF9A", "#8A93A6"];
 export const suscripcionesReales = (doc, HOY) =>
   doc.suscripciones.map((s, i) => ({ nombre: s.nombre, precio: s.precio, cada: "mes", cobro: proximoCobro(s.dia, HOY), color: PALETA[i % PALETA.length], letra: s.nombre[0] }));
 

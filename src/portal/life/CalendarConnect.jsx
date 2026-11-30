@@ -3,7 +3,7 @@ import { useLife } from "./LifeContext";
 import { Ico } from "./util.jsx";
 
 const COLORES = [
-  ["azul", "Azul"], ["coral", "Coral"], ["verde", "Verde"], ["violeta", "Violeta"], ["ambar", "Ámbar"], ["rosa", "Rosa"], ["cian", "Cian"],
+  ["coral", "Esmeralda"], ["azul", "Pino"], ["verde", "Lima"], ["violeta", "Violeta"], ["ambar", "Ámbar"], ["rosa", "Rosa"], ["cian", "Cian"],
 ];
 const vacia = () => ({ id: "", nombre: "", color: "azul", url: "" });
 

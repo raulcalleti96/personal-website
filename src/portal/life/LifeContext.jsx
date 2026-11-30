@@ -3,6 +3,7 @@ import { buildData } from "./data";
 import { supabase } from "../../supabaseClient";
 import { colorVar, desdeIso, iso, masDias } from "./util.jsx";
 import { conLinea, valido, venceReal } from "./finance";
+import { enNavidad } from "./temporada";
 
 // Everything Empire_Life saves lives in this browser (localStorage), like the Panel de vida.
 const KEY = "empire_life:";
@@ -41,7 +42,10 @@ const EXAMPLE_WEATHER = {
 
 export const LifeProvider = ({ session, children }) => {
   const user = session?.user;
-  const nombre = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "";
+  // First name shown in the greeting. VITE_LIFE_NAME wins (to get accents right, e.g. "Raúl");
+  // otherwise the account's name or e-mail with a capital first letter.
+  const crudo = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "";
+  const nombre = import.meta.env.VITE_LIFE_NAME || crudo.charAt(0).toUpperCase() + crudo.slice(1);
 
   // ?hora=11:40 makes the panel think it is that time (handy for testing).
   const AHORA = useMemo(() => {
@@ -60,6 +64,11 @@ export const LifeProvider = ({ session, children }) => {
   }, [AHORA]);
 
   const D = useMemo(() => buildData(HOY, nombre), [HOY, nombre]);
+  // Christmas season (Thanksgiving to 7 Jan). ?navidad=1 / ?navidad=0 forces it on or off, for testing.
+  const navidad = useMemo(() => {
+    const f = new URLSearchParams(window.location.search).get("navidad");
+    return f === "1" ? true : f === "0" ? false : enNavidad(HOY);
+  }, [HOY]);
 
   const [habitos, setHabitos] = useState(() => read("habitos", {}));
   const [vence, setVence] = useState(() => read("vence", {}));
@@ -68,6 +77,7 @@ export const LifeProvider = ({ session, children }) => {
   const [nota, setNota] = useState(() => read("nota", ""));
   const [vistaCal, setVistaCal] = useState(() => read("vistaCal", "semana"));
   const [tema, setTema] = useState(() => read("tema", "dark"));
+  const [fiesta, setFiesta] = useState(() => read("fiesta", true));
 
   // Real finance plan: a private document in Supabase (table life_finance, one row per user).
   // undefined = still loading, null = none yet (the panel shows its sample data).
@@ -306,10 +316,10 @@ export const LifeProvider = ({ session, children }) => {
   };
 
   const value = {
-    D, HOY, AHORA, eventos, tiempo, colorCal,
+    D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
     fin, editarFin, importarFin, venceItems, toggleVence,
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
-    estado: { habitos, vence, gastos, gente, nota, vistaCal, tema },
+    estado: { habitos, vence, gastos, gente, nota, vistaCal, tema, fiesta },
     set: {
       habitos: (v) => guardar("habitos", v, setHabitos),
       vence: (v) => guardar("vence", v, setVence),
@@ -318,6 +328,7 @@ export const LifeProvider = ({ session, children }) => {
       nota: (v) => guardar("nota", v, setNota),
       vistaCal: (v) => guardar("vistaCal", v, setVistaCal),
       tema: (v) => guardar("tema", v, setTema),
+      fiesta: (v) => guardar("fiesta", v, setFiesta),
     },
     avisar, aviso,
     reset: () => {

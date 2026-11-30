@@ -11,16 +11,16 @@
   --texto-2: #A3ACBF;
   --texto-3: #6B7488;
   --sombra: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 20px 40px -24px rgba(0, 0, 0, .6);
-  --azul: #6E9BFF;
-  --coral: #FF8A65;
-  --verde: #3DD68C;
+  --azul: #4FA377;
+  --coral: #2ED39A;
+  --verde: #A3E635;
   --violeta: #B39DFF;
   --ambar: #FFC24B;
   --rosa: #FF6FA5;
   --cian: #4FD1E8;
-  --rojo: #FF5D6C;
+  --rojo: #E5707E;
   --gris: #8A93A6;
-  --acento: #FF8A65;
+  --acento: #2ED39A;
   color-scheme: dark;
 }
 .life[data-theme="light"] {
@@ -36,16 +36,16 @@
   --texto-2: #545D70;
   --texto-3: #8C93A3;
   --sombra: 0 1px 2px rgba(17, 24, 39, .04), 0 18px 36px -26px rgba(17, 24, 39, .28);
-  --azul: #3D6FF2;
-  --coral: #F0653F;
-  --verde: #12A86A;
+  --azul: #2F8F5E;
+  --coral: #0F9F72;
+  --verde: #6FA11A;
   --violeta: #7B5CF0;
   --ambar: #E19B00;
   --rosa: #E5487F;
   --cian: #0FA3BF;
-  --rojo: #E5384A;
+  --rojo: #D4455A;
   --gris: #7A8396;
-  --acento: #F0653F;
+  --acento: #0F9F72;
   color-scheme: light;
 }
 .life {
@@ -184,7 +184,7 @@
 .life .tiempo-mm { font-size: 12px; opacity: .75; margin: 8px 0 12px; }
 .life .tiempo-horas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .life .tiempo-horas div { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 7px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
-.life .tiempo-horas div.llueve { background: rgba(110, 155, 255, .28); }
+.life .tiempo-horas div.llueve { background: rgba(46, 211, 154, .3); }
 .life .tiempo-horas small { font-size: 11px; opacity: .75; }
 .life .tiempo-horas .ico { width: 20px; height: 20px; }
 .life .tiempo-horas b { font-size: 13px; }
@@ -588,3 +588,62 @@
 .life .cal-fuente .cal-url { grid-column: 1 / -1; }
 .life .cal-fuente .boton-icono { align-self: end; height: 40px; width: 34px; color: var(--rojo); }
 .life .cal-error { font-size: 12px; color: var(--rojo); margin: 4px 0 10px; }
+
+/* ── Cabecera con foto, reloj grande y Spotify ───────────── */
+.life .hero .hero-fondo { display: none; }
+.life .hero-foto { position: absolute; inset: 0; z-index: -2; background-size: cover; background-position: 50% 24%; background-repeat: no-repeat; }
+/* Light veil: keeps the photo bright and only darkens enough behind the text */
+.life .hero-velo { position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(12, 16, 28, .52) 0%, rgba(12, 16, 28, .3) 46%, rgba(12, 16, 28, .06) 100%),
+    linear-gradient(180deg, rgba(12, 16, 28, 0) 55%, rgba(12, 16, 28, .38) 100%); }
+.life .hero[data-franja] { background: #1a2030; }
+.life .hero h1, .life .hero-fecha, .life .resumen { text-shadow: 0 1px 14px rgba(8, 10, 20, .45); }
+.life .hero-cuerpo { grid-template-columns: minmax(0, 1fr) auto 300px; }
+.life .hero-centro { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 190px; padding-top: 4px; }
+.life .reloj { display: flex; align-items: flex-start; gap: 4px; text-shadow: 0 2px 20px rgba(8, 10, 20, .5); }
+.life .reloj strong { font-family: var(--f-serif); font-weight: 400; font-size: 76px; line-height: .9; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.life .reloj strong i { font-style: normal; opacity: .75; margin: 0 1px; animation: life-parpadeo 2s steps(1) infinite; }
+.life .reloj small { font-size: 15px; font-weight: 700; opacity: .75; margin-top: 8px; font-variant-numeric: tabular-nums; }
+@keyframes life-parpadeo { 50% { opacity: .25; } }
+.life .spotify { display: flex; align-items: center; gap: 12px; max-width: 250px; padding: 8px 14px 8px 8px; border-radius: 99px; background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(12px); }
+.life .vinilo { position: relative; width: 52px; height: 52px; flex: none; border-radius: 50%; background: repeating-radial-gradient(circle, #111 0, #111 2px, #1c1c1c 3px, #111 4px); animation: life-gira 3.5s linear infinite; }
+.life .vinilo-caratula { position: absolute; inset: 30%; border-radius: 50%; overflow: hidden; background: var(--coral); }
+.life .vinilo-caratula img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.life .vinilo-centro { position: absolute; inset: 46%; border-radius: 50%; background: rgba(255, 255, 255, .9); }
+@keyframes life-gira { to { transform: rotate(360deg); } }
+.life .spotify-texto { min-width: 0; display: flex; flex-direction: column; }
+.life .spotify-texto b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life .spotify-texto small { font-size: 11.5px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life .spotify-conectar { font-size: 11.5px; color: #fff; opacity: .75; text-decoration: underline; text-underline-offset: 3px; text-align: center; max-width: 200px; }
+.life .hero-credito { position: absolute; right: 16px; bottom: 8px; font-size: 10.5px; color: #fff; opacity: .55; text-decoration: none; }
+.life .hero-credito:hover { opacity: .9; }
+@media (max-width: 900px) {
+  .life .hero-cuerpo { grid-template-columns: 1fr; }
+  .life .hero-centro { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; }
+  .life .reloj strong { font-size: 64px; }
+  .life .hero-velo { background: linear-gradient(180deg, rgba(12, 16, 28, .5), rgba(12, 16, 28, .3) 60%, rgba(12, 16, 28, .45)); }
+}
+
+/* ── Navidad: nieve, guirnalda y nieve sobre las tarjetas ─── */
+.life .principal { position: relative; }
+.life .nieve { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
+.life .guirnalda { position: absolute; top: 0; left: 0; right: 0; height: 56px; overflow: hidden; display: flex; pointer-events: none; z-index: 7; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .3)); }
+.life .guirnalda svg { flex: none; }
+.life .luz { animation: life-brilla 2.4s ease-in-out infinite; }
+@keyframes life-brilla { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+/* a cap of snow on the top edge of every card */
+.life.nevado { --nieve: #ffffff; }
+.life.nevado[data-theme="light"] { --nieve: #d9e8f7; }
+.life.nevado .tarjeta { position: relative; }
+.life.nevado .tarjeta::before {
+  content: ''; position: absolute; z-index: 2; left: 16px; right: 16px; top: -6px; height: 15px; pointer-events: none;
+  background:
+    linear-gradient(var(--nieve), var(--nieve)) 0 0 / 100% 6px no-repeat,
+    radial-gradient(circle at 50% 0, var(--nieve) 5px, transparent 5.6px) 0 5px / 22px 10px repeat-x,
+    radial-gradient(circle at 50% 0, var(--nieve) 3px, transparent 3.6px) 11px 5px / 34px 8px repeat-x;
+  border-radius: 6px 6px 0 0;
+  filter: drop-shadow(0 1px 1.5px rgba(20, 45, 75, .5));
+}
+.life.nevado .hero::before { top: 0; left: 0; right: 0; border-radius: 0; z-index: 1; opacity: .92; }
+@media (prefers-reduced-motion: reduce) { .life .luz { animation: none; } }
