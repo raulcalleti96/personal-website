@@ -3,11 +3,13 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../supabaseClient";
 import { isRadioOnly } from "./lib/access";
+import { useEmpireIdentity } from "./lib/empireIdentity";
 
 const ProtectedRoute = () => {
   const { t } = useTranslation();
   const [session, setSession] = useState(undefined);
   const { pathname } = useLocation();
+  useEmpireIdentity(pathname.startsWith("/clients/life") ? "Empire_Life" : "Empire");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));

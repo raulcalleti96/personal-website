@@ -200,7 +200,7 @@ export const LifeProvider = ({ session, children }) => {
   // life-calendar downloads them and the page keeps title, time and place of each event.
   const [fuentes, setFuentes] = useState([]);
   const [calReal, setCalReal] = useState(null);
-  const [calEstado, setCalEstado] = useState("ejemplo"); // ejemplo | cargando | ok | error
+  const [calEstado, setCalEstado] = useState("cargando"); // cargando | ninguno | ok | error (no sample agenda)
   const [calError, setCalError] = useState("");
   const [calDlg, setCalDlg] = useState(false);
   const cidDe = (f) => (/cumple|birthday/i.test(f.nombre) ? "cumples" : f.id);
@@ -216,7 +216,7 @@ export const LifeProvider = ({ session, children }) => {
     setFuentes(src);
     if (!src.length) {
       setCalReal(null);
-      setCalEstado("ejemplo");
+      setCalEstado("ninguno");
       return;
     }
     setCalEstado("cargando");

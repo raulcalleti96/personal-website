@@ -6,9 +6,11 @@ import { FiGlobe } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
 import { supabase } from "../supabaseClient";
 import empireVideo from "../assets/Empire.mp4";
+import { useEmpireIdentity } from "../portal/lib/empireIdentity";
 
 const Empire = () => {
   const { t, i18n } = useTranslation();
+  useEmpireIdentity("Empire");
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);

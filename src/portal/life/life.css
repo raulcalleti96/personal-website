@@ -717,3 +717,13 @@
 .life .movimientos li:hover .mov-quitar, .life .mov-quitar:focus-visible { opacity: 1; }
 .life .mov-quitar:hover { color: var(--rojo); }
 @media (hover: none) { .life .mov-quitar { opacity: .55; } }
+
+/* ── Logo de Empire ──────────────────────────────────────── */
+.life .marca-icono { width: 34px; height: 34px; border-radius: 9px; flex: none; display: block; }
+.life .movil-marca { display: inline-flex; align-items: center; gap: 9px; }
+.life .movil-marca .marca-icono { width: 28px; height: 28px; border-radius: 8px; }
+.life .cal-vacio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 38px 18px; color: var(--texto-2); }
+.life .cal-vacio .ico { width: 34px; height: 34px; color: var(--coral); }
+.life .cal-vacio p { max-width: 380px; line-height: 1.5; }
+.life .cal-vacio b { color: var(--texto); }
+.life .cal-cargando { color: var(--texto-3); text-align: center; padding: 70px 0; font-size: 13.5px; animation: life-parpadeo 1.6s ease-in-out infinite; }

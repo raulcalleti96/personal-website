@@ -68,7 +68,9 @@ const LineaDelDia = ({ libre, deHoy }) => {
 };
 
 const Hero = () => {
-  const { D, HOY, AHORA, eventos, tiempo, venceItems, colorCal, tareas } = useLife();
+  const { D, HOY, AHORA, eventos, tiempo, venceItems, colorCal, tareas, CAL, calEstado } = useLife();
+  const cargandoAgenda = calEstado === "cargando" && CAL.fuente === "ninguno";
+  const sinAgenda = calEstado === "ninguno";
   const h = AHORA.getHours();
   const franja = h < 6 ? "noche" : h < 13 ? "manana" : h < 20 ? "tarde" : "noche";
   const saludo = h < 6 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
@@ -83,7 +85,9 @@ const Hero = () => {
   const t = tiempo || EXAMPLE;
 
   const lineas = [];
-  lineas.push(<><Ico n="calendario" /><span>Hoy tienes <b>{deHoy.length} {deHoy.length === 1 ? "cosa" : "cosas"}</b> en la agenda y <b>{duracion(libreMin)} libres</b> entre las 8 y las 22.</span></>);
+  if (cargandoAgenda) lineas.push(<><Ico n="calendario" /><span>Cargando tu agenda…</span></>);
+  else if (sinAgenda) lineas.push(<><Ico n="calendario" /><span>Conecta tus calendarios para ver aquí tu día.</span></>);
+  else lineas.push(<><Ico n="calendario" /><span>Hoy tienes <b>{deHoy.length} {deHoy.length === 1 ? "cosa" : "cosas"}</b> en la agenda y <b>{duracion(libreMin)} libres</b> entre las 8 y las 22.</span></>);
   if (ahoraEv) {
     lineas.push(<><Ico n="reloj" /><span>Ahora: <b>{ahoraEv.titulo}</b>{siguiente ? <>. Después, <b>{siguiente.titulo}</b> a las {hm(siguiente.ini)}</> : null}.</span></>);
   } else if (siguiente) {
@@ -137,7 +141,7 @@ const Hero = () => {
           </div>
         </div>
       </div>
-      <LineaDelDia libre={libre} deHoy={deHoy} />
+      <LineaDelDia libre={cargandoAgenda || sinAgenda ? [] : libre} deHoy={deHoy} />
       <a className="hero-credito" href="https://unsplash.com/es/fotos/ev0lnT_qseg" target="_blank" rel="noreferrer">Foto: Kaydn Ito · Unsplash</a>
       <div className="hero-foco"><Ico n="objetivos" /><span>Foco de la semana: <b>{D.persona.foco}</b></span></div>
     </Tarjeta>

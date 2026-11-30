@@ -100,71 +100,8 @@ export const buildData = (hoy, nombre) => {
     { nombre: "Coche nuevo", tengo: 3150, meta: 9000, nota: "Entrada para 2028", color: "azul" },
   ];
 
-  // Agenda de ejemplo (el día de hoy más las semanas de alrededor).
-  const lunes = new Date(hoy);
-  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
-  const f = (base, n, hmm) => {
-    const d = new Date(base);
-    d.setDate(d.getDate() + n);
-    return hmm ? iso(d) + "T" + hmm : iso(d);
-  };
-  const eventos = [];
-  const e = (base, n, ini, fin, titulo, calendario, lugar) =>
-    eventos.push({ titulo, calendario, inicio: f(base, n, ini), fin: f(base, n, fin), lugar });
-  const todo = (base, n, titulo, calendario) => eventos.push({ titulo, calendario, inicio: f(base, n), todoElDia: true });
-  e(hoy, 0, "07:30", "08:15", "Correr 5 km", "personal", "Retiro");
-  e(hoy, 0, "09:00", "11:00", "Bloque de foco: Empire_Life", "trabajo");
-  e(hoy, 0, "11:30", "12:00", "Llamada con el gestor", "trabajo", "Teléfono");
-  e(hoy, 0, "14:00", "15:30", "Comida con mamá", "familia", "Casa de mamá");
-  e(hoy, 0, "17:00", "18:30", "Repaso de baloncesto", "personal");
-  e(hoy, 0, "20:30", "22:30", "Cena con Marta", "personal", "La Tasquita");
-  for (let s = -3; s < 6; s++) {
-    const base = new Date(lunes);
-    base.setDate(lunes.getDate() + s * 7);
-    const salta = (n) => {
-      const d = new Date(base);
-      d.setDate(d.getDate() + n);
-      return d.getTime() === hoy.getTime();
-    };
-    const add = (n, ini, fin, t, c, l) => {
-      if (!salta(n)) e(base, n, ini, fin, t, c, l);
-    };
-    add(0, "09:00", "10:00", "Reunión de equipo", "trabajo");
-    add(0, "19:00", "20:00", "Gimnasio · fuerza", "salud", "Gimnasio");
-    add(1, "10:00", "13:00", "Bloque de foco", "trabajo");
-    add(1, "18:30", "19:30", "Inglés", "personal", "Online");
-    add(2, "09:30", "11:30", "Bloque de foco", "trabajo");
-    add(2, "19:00", "20:00", "Gimnasio · fuerza", "salud", "Gimnasio");
-    add(3, "12:00", "13:00", "Revisión de métricas", "trabajo");
-    add(3, "18:30", "19:30", "Inglés", "personal", "Online");
-    add(4, "10:00", "11:00", "Planificar la semana", "trabajo");
-    add(5, "10:00", "11:30", "Pádel con Dani", "personal", "Club Las Encinas");
-    add(5, "13:30", "16:00", "Comida en casa de la abuela", "familia");
-    add(6, "10:00", "11:00", "Compra de la semana", "casa");
-    add(6, "19:00", "20:00", "Llamar a la abuela", "familia");
-  }
-  e(hoy, 4, "10:00", "10:45", "Dentista", "salud", "Clínica Sanz");
-  todo(hoy, 6, "Cumple de Laura", "cumples");
-  e(hoy, 9, "08:30", "09:15", "ITV: pedir cita", "casa");
-  e(hoy, 12, "17:00", "18:00", "Fisio", "salud", "Fisio Chamberí");
-  todo(hoy, 15, "Cumple de papá", "cumples");
-  e(hoy, 18, "19:30", "22:00", "Cena de empresa", "trabajo", "Restaurante Lúa");
-  todo(hoy, 24, "Cumple de Dani", "cumples");
-  e(hoy, -2, "18:00", "18:30", "Recoger paquete", "casa");
-
-  const calendario = {
-    fuente: "ejemplo",
-    actualizado: null,
-    calendarios: [
-      { id: "trabajo", nombre: "Trabajo", color: "azul" },
-      { id: "familia", nombre: "Familia", color: "coral" },
-      { id: "personal", nombre: "Personal", color: "verde" },
-      { id: "salud", nombre: "Salud", color: "violeta" },
-      { id: "casa", nombre: "Casa y papeles", color: "ambar" },
-      { id: "cumples", nombre: "Cumpleaños", color: "rosa" },
-    ],
-    eventos,
-  };
+  // The agenda comes only from the user's own calendars (see LifeContext); there is no sample one.
+  const calendario = { fuente: "ninguno", actualizado: null, calendarios: [], eventos: [] };
 
   return { persona, vence, dinero, suscripciones, ahorro, calendario };
 };

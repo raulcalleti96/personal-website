@@ -66,15 +66,15 @@ const Mes = () => {
 
 const CalendarCard = () => {
   const { CAL, calEstado, estado, set, setCalDlg, recargarCal } = useLife();
-  const real = CAL.fuente !== "ejemplo";
-  const nombre = real ? "Tus calendarios" : "Agenda de ejemplo";
+  const real = CAL.fuente !== "ninguno";
+  const cargando = calEstado === "cargando" && !real;
   const vista = estado.vistaCal;
   return (
     <Tarjeta id="calendario" className="t-calendario">
       <Cabecera icono="calendario" titulo="Calendario">
         <div className="t-acciones">
           <button className="insignia-google" onClick={() => setCalDlg(true)} title={real ? "Ajustes de tus calendarios" : "Conectar tus calendarios"}>
-            <Ico n="google" />{real ? nombre : "Conectar calendarios"}
+            <Ico n="google" />{real ? "Tus calendarios" : "Conectar calendarios"}
           </button>
           {real && (
             <button className="boton-icono" onClick={recargarCal} disabled={calEstado === "cargando"} title="Actualizar la agenda" aria-label="Actualizar la agenda">
@@ -88,7 +88,15 @@ const CalendarCard = () => {
           </div>
         </div>
       </Cabecera>
-      {vista === "semana" ? <Semana /> : <Mes />}
+      {cargando ? (
+        <p className="cal-cargando">Cargando tu agenda…</p>
+      ) : !real ? (
+        <div className="cal-vacio">
+          <Ico n="calendario" />
+          <p><b>Aún no has conectado ningún calendario.</b> Pega el enlace secreto de tus calendarios de Google (o el enlace de uno de iCloud) y verás aquí tu semana.</p>
+          <button className="boton boton-suave" onClick={() => setCalDlg(true)}><Ico n="enlace" />Conectar calendarios</button>
+        </div>
+      ) : vista === "semana" ? <Semana /> : <Mes />}
       <div className="leyenda">
         {CAL.calendarios.map((c) => (
           <span key={c.id}><i style={{ background: colorVar(c.color) }} />{c.nombre}</span>

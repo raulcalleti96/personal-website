@@ -7,6 +7,7 @@ import CalendarConnect from "./CalendarConnect";
 import Nieve from "./Nieve";
 import Guirnalda from "./Guirnalda";
 import { DetalleCtx, Ico, diasEntre, desdeIso, hm, cuando } from "./util.jsx";
+import logoEmpire from "../../assets/life/empire-logo.svg";
 import "./life.css";
 
 const BASE = [
@@ -61,7 +62,7 @@ const Lateral = ({ detalle, seccion }) => {
   return (
     <aside className="lateral" aria-label="Menú">
       <Link to="/clients/life" className="marca" style={{ textDecoration: "none", color: "inherit" }}>
-        <span className="marca-logo" aria-hidden="true"><i /><i /><i /></span>
+        <img className="marca-icono" src={logoEmpire} alt="Empire" />
         <span className="marca-texto">Empire<em>_Life</em></span>
       </Link>
       <nav className="menu">
@@ -86,7 +87,7 @@ const Lateral = ({ detalle, seccion }) => {
           <span className={`sync-punto ${calEstado === "ok" ? "ok" : calEstado === "error" ? "mal" : ""}`} />
           <div>
             <strong>
-              {calEstado === "ok" ? "Calendarios" : calEstado === "cargando" ? "Cargando agenda…" : calEstado === "error" ? "No se pudo conectar" : "Agenda de ejemplo"}
+              {calEstado === "ok" ? "Calendarios" : calEstado === "cargando" ? "Cargando agenda…" : calEstado === "error" ? "No se pudo conectar" : "Sin calendarios"}
             </strong>
             <small>
               {calEstado === "ok" && act
@@ -149,7 +150,7 @@ const Shell = () => {
         <Lateral detalle={detalle} seccion={seccion} />
         <div style={{ minWidth: 0 }}>
           <div className="movil-barra">
-            <Link to="/clients/life" className="movil-marca">Empire<em>_Life</em></Link>
+            <Link to="/clients/life" className="movil-marca"><img className="marca-icono" src={logoEmpire} alt="" />Empire<em>_Life</em></Link>
             <div className="movil-acciones">
               <button className="boton-icono" onClick={() => set.tema(claro ? "dark" : "light")} aria-label="Cambiar entre modo claro y oscuro"><Ico n={claro ? "tema" : "temaClaro"} /></button>
               <Link className="boton-icono" to="/clients/select" aria-label="Cambiar de espacio"><Ico n="apps" /></Link>
