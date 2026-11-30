@@ -10,10 +10,6 @@ export const buildData = (hoy, nombre) => {
   };
   const fechaCorta = (d) => fc(d);
 
-  // Deterministic "random" numbers so the sample doesn't change on every visit.
-  let semilla = 7;
-  const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
-
   const persona = { nombre, ciudad: "Zamora", lat: 41.5033, lon: -5.7446, foco: "Cerrar Empire_Life y dormir antes de las 00:00" };
 
   const vence = [
@@ -104,15 +100,6 @@ export const buildData = (hoy, nombre) => {
     { nombre: "Coche nuevo", tengo: 3150, meta: 9000, nota: "Entrada para 2028", color: "azul" },
   ];
 
-  const salud = {
-    sueno: Array.from({ length: 14 }, (_, i) => ({ fecha: iso(dia(i - 14)), horas: +(6.1 + azar() * 1.9).toFixed(1) })),
-    suenoMeta: 7.5,
-    pasosHoy: 6430,
-    pasosMeta: 8000,
-    peso: Array.from({ length: 31 }, (_, i) => ({ fecha: iso(dia(i - 30)), kg: +(82.6 - i * 0.055 + (azar() - 0.5) * 0.5).toFixed(1) })),
-    pesoMeta: 78,
-  };
-
   const objetivos = [
     { nombre: "Ahorrar 6.000 €", hecho: 5310, meta: 6000, unidad: "€", color: "verde" },
     { nombre: "Leer 20 libros", hecho: 18, meta: 20, unidad: "libros", color: "ambar" },
@@ -195,5 +182,5 @@ export const buildData = (hoy, nombre) => {
     eventos,
   };
 
-  return { persona, vence, dinero, suscripciones, ahorro, salud, objetivos, gente, calendario };
+  return { persona, vence, dinero, suscripciones, ahorro, objetivos, gente, calendario };
 };

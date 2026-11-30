@@ -129,6 +129,41 @@ export const LifeProvider = ({ session, children }) => {
     onError: () => avisar("No se pudieron guardar los hábitos en la nube: quedan en este navegador"),
   });
 
+  // Salud: numbers sent from the iPhone by a Shortcut (function life-health) into life_health_days
+  const [saludDias, setSaludDias] = useState(undefined); // undefined = loading
+  const [saludToken, setSaludToken] = useState(false);
+  const [saludDlg, setSaludDlg] = useState(false);
+  const cargarSalud = useCallback(async () => {
+    try {
+      const desde = iso(masDias(HOY, -35));
+      const { data } = await supabase.from("life_health_days").select("fecha,pasos,sueno_horas,peso_kg,updated_at").gte("fecha", desde).order("fecha");
+      const { data: t } = await supabase.from("life_health_tokens").select("created_at").maybeSingle();
+      setSaludDias(Array.isArray(data) ? data : []);
+      setSaludToken(Boolean(t));
+    } catch {
+      setSaludDias([]);
+    }
+  }, [HOY]);
+  useEffect(() => {
+    cargarSalud();
+    const alVolver = () => {
+      if (!document.hidden) cargarSalud();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [cargarSalud, userId]);
+  // New ingest token: shown once, only its SHA-256 hash is stored (replaces the previous one)
+  const crearTokenSalud = useCallback(async () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    const token_hash = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+    const { error } = await supabase.from("life_health_tokens").upsert({ user_id: userId, token_hash, created_at: new Date().toISOString() });
+    if (error) return null;
+    setSaludToken(true);
+    return token;
+  }, [userId]);
+
   const guardarFin = useCallback(
     (doc) => {
       write("finanzas", doc); // local copy, also the fallback if the cloud save fails
@@ -329,6 +364,7 @@ export const LifeProvider = ({ session, children }) => {
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
     fin, editarFin, importarFin, venceItems, toggleVence, hab,
+    salud: { dias: saludDias, conectado: saludToken, dlg: saludDlg, setDlg: setSaludDlg, crearToken: crearTokenSalud, recargar: cargarSalud },
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
     estado: { vence, gastos, gente, nota, vistaCal, tema, fiesta },
     set: {

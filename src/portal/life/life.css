@@ -674,3 +674,10 @@
 .life .hab-colores { display: flex; gap: 10px; flex-wrap: wrap; }
 .life .hab-colores button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; background: var(--c); outline-offset: 2px; }
 .life .hab-colores button.sel { border-color: var(--texto); box-shadow: 0 0 0 2px var(--tarjeta); }
+
+/* ── Apple Salud ─────────────────────────────────────────── */
+.life .salud-paso { margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+.life .salud-paso > b, .life .salud-paso summary { font-size: 13px; }
+.life .copiable { display: flex; gap: 8px; align-items: stretch; }
+.life .copiable code { flex: 1; min-width: 0; background: var(--tarjeta-2); border: 1px solid var(--borde-2); border-radius: 11px; padding: 9px 11px; font-size: 12px; word-break: break-all; user-select: all; }
+.life .cal-ayuda code { background: var(--tarjeta-2); padding: 1px 5px; border-radius: 6px; font-size: 11.5px; }
