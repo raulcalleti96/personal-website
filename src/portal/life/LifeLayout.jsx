@@ -22,7 +22,7 @@ const BASE = [
 const seccionesDe = (fin) => {
   if (!fin) return BASE;
   const i = BASE.findIndex(([id]) => id === "dinero") + 1;
-  return [...BASE.slice(0, i), ["plan", "Plan", "plan"], ["devoluciones", "Devoluciones", "devoluciones"], ...BASE.slice(i), ["colchon", "Colchón", "colchon"]];
+  return [...BASE.slice(0, i), ["historico", "Histórico", "historico"], ["plan", "Plan", "plan"], ["devoluciones", "Devoluciones", "devoluciones"], ...BASE.slice(i), ["colchon", "Colchón", "colchon"]];
 };
 
 const Lateral = ({ detalle, seccion }) => {

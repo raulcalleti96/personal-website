@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useLife } from "./LifeContext";
 import { Tarjeta, Cuenta } from "./Tarjeta";
 import { Anillo, area } from "./charts";
@@ -87,6 +88,7 @@ export const FinDinero = ({ detalle = false }) => {
     <Tarjeta id="dinero" className="t-dinero">
       <Cabecera icono="dinero" titulo={`Dinero · ${m.nombre.toLowerCase()}`}>
         <div className="t-acciones">
+          <Link to="/clients/life/historico" className="boton boton-suave"><Ico n="historico" />Histórico</Link>
           <button className="boton boton-suave" onClick={() => abreMov("ingreso")}><Ico n="mas" />Ingreso</button>
           <button className="boton boton-fuerte" onClick={() => abreMov("gasto")}><Ico n="mas" />Gasto</button>
         </div>

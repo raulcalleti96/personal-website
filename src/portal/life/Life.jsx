@@ -6,6 +6,7 @@ import CalendarCard from "./CalendarCard";
 import { Dinero, Suscripciones, Huchas } from "./MoneyCards";
 import { Habitos } from "./HabitsHealth";
 import Tareas from "./TasksCard";
+import Historico from "./Historico";
 import { Vence, Objetivos, Datos, Nota } from "./LifeCards";
 import { Ico } from "./util.jsx";
 
@@ -18,6 +19,7 @@ const DETALLE = {
   tareas: () => <Tareas detalle />,
   objetivos: Objetivos,
   ahorro: Huchas,
+  historico: Historico,
   plan: Plan,
   devoluciones: Devoluciones,
   colchon: Colchon,

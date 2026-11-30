@@ -727,3 +727,25 @@
 .life .cal-vacio p { max-width: 380px; line-height: 1.5; }
 .life .cal-vacio b { color: var(--texto); }
 .life .cal-cargando { color: var(--texto-3); text-align: center; padding: 70px 0; font-size: 13.5px; animation: life-parpadeo 1.6s ease-in-out infinite; }
+
+/* ── Histórico por años ──────────────────────────────────── */
+.life .t-historico { grid-column: span 12; }
+.life a.boton { text-decoration: none; }
+.life .hist-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+.life .hist-kpi strong { font-size: 26px; }
+.life .hist-kpi strong.pos { color: var(--verde); }
+.life .hist-kpi strong.neg { color: var(--rojo); }
+.life .hist-kpi em { font-style: normal; font-size: 11.5px; color: var(--texto-2); }
+.life .hist-kpi em.bien { color: var(--verde); font-weight: 700; }
+.life .hist-kpi em.mal { color: var(--coral); font-weight: 700; }
+.life .hist-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.life .hist-mes { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.life .hist-barras { height: 150px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.life .hist-barras span { width: 38%; max-width: 18px; min-height: 2px; border-radius: 5px 5px 2px 2px; }
+.life .hist-barras .ing { background: var(--verde); }
+.life .hist-barras .gas { background: var(--coral); }
+.life .hist-mes small { font-size: 11px; color: var(--texto-3); font-weight: 600; text-transform: capitalize; }
+.life .hist-pie { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 26px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--borde); }
+.life .hist-h { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--texto-3); font-weight: 700; margin-bottom: 10px; }
+@media (max-width: 900px) { .life .hist-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .life .hist-pie { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .life .hist-meses { gap: 3px; } .life .hist-mes small { font-size: 9.5px; } }
