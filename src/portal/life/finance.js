@@ -1,6 +1,7 @@
 // Pure helpers for the real finance plan (the document loaded from Supabase).
 // Nothing in here holds any personal numbers: the data only arrives after login.
 import { iso, eur, masDias } from "./util.jsx";
+import { clasifica } from "./bankParse";
 
 const sign = (l) => (l.tipo === "Ingreso" ? 1 : -1);
 
@@ -161,40 +162,61 @@ export const valido = (d) =>
   d && d.version === 1 && Array.isArray(d.meses) && d.meses.length && Array.isArray(d.plan) && Array.isArray(d.devoluciones) && Array.isArray(d.colchon);
 
 // ── Histórico: every movement the app knows about, by year ────────────────────────────────
-// Cycle lines count with their REAL amount once paid; unpaid ones are "previsto". Movements the
-// user adds by hand always count as real.
+// The bank statement (doc.banco) is the source of truth up to its last date. After that date the
+// app falls back to the plan lines (REAL amount once paid, "previsto" otherwise) and to the
+// movements added by hand. Own transfers (pockets, investments…) are kept but flagged `interno`.
 export const libroMayor = (doc) => {
   const out = [];
+  const corte = doc.banco?.hasta || null;
+  (doc.banco?.movs || []).forEach((m, i) => {
+    const c = clasifica(m, doc.banco.reglas);
+    out.push({ id: "b" + i, fecha: m.f, concepto: m.d, tipo: c.tipo, importe: Math.abs(m.i), ingreso: c.ingreso, interno: c.interno, real: true, banco: true });
+  });
   doc.meses.forEach((m) => {
     m.lineas.forEach((l) => {
       const real = pagado(l);
       const importe = real ? l.real : l.importe;
-      if (!importe) return;
-      out.push({ id: l.id, fecha: l.fecha || m.hasta, concepto: l.concepto, tipo: l.tipo, importe, ingreso: l.tipo === "Ingreso", real });
+      const fecha = l.fecha || m.hasta;
+      if (!importe || (corte && fecha <= corte)) return;
+      out.push({ id: l.id, fecha, concepto: l.concepto, tipo: l.tipo, importe, ingreso: l.tipo === "Ingreso", real });
     });
   });
   (doc.gastos || []).forEach((g) => {
+    if (corte && g.fecha <= corte) return;
     out.push({ id: g.id, fecha: g.fecha, concepto: g.concepto, tipo: esIngreso(g) ? "Ingreso extra" : "Día a día", importe: g.importe, ingreso: esIngreso(g), real: true });
   });
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
 };
 
-export const resumenAnio = (libro, anio, conPrevisto) => {
-  const del = libro.filter((x) => Number(x.fecha.slice(0, 4)) === anio && (conPrevisto || x.real));
-  const gastos = del.filter((x) => !x.ingreso);
-  const ingresos = del.filter((x) => x.ingreso);
+// Summary of a year, or of one month of it (mes: 0-11)
+export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
+  const del = libro.filter(
+    (x) => Number(x.fecha.slice(0, 4)) === anio && (mes === null || Number(x.fecha.slice(5, 7)) - 1 === mes) && (conPrevisto || x.real),
+  );
+  const propios = del.filter((x) => !x.interno);
+  const gastos = propios.filter((x) => !x.ingreso);
+  const ingresos = propios.filter((x) => x.ingreso);
   const suma = (l) => l.reduce((s, x) => s + x.importe, 0);
   const meses = Array.from({ length: 12 }, () => ({ ing: 0, gas: 0 }));
-  del.forEach((x) => {
+  const diasMes = mes === null ? 0 : new Date(anio, mes + 1, 0).getDate();
+  const dias = Array.from({ length: diasMes }, () => ({ ing: 0, gas: 0 }));
+  propios.forEach((x) => {
     const m = Number(x.fecha.slice(5, 7)) - 1;
-    if (x.ingreso) meses[m].ing += x.importe;
-    else meses[m].gas += x.importe;
+    const d = Number(x.fecha.slice(8, 10)) - 1;
+    const k = x.ingreso ? "ing" : "gas";
+    meses[m][k] += x.importe;
+    if (dias[d]) dias[d][k] += x.importe;
   });
-  const porTipo = {};
-  gastos.forEach((x) => (porTipo[x.tipo] = (porTipo[x.tipo] || 0) + x.importe));
+  const agrupa = (lista, clave) => {
+    const o = {};
+    lista.forEach((x) => (o[clave(x)] = (o[clave(x)] || 0) + x.importe));
+    return Object.entries(o).map(([nombre, total]) => ({ nombre, total })).sort((a, b) => b.total - a.total);
+  };
   const mayor = (l) => l.reduce((best, x) => (!best || x.importe > best.importe ? x : best), null);
   const mesesConGasto = meses.filter((m) => m.gas > 0).length;
   const peorMes = meses.reduce((best, m, i) => (m.gas > (best.gas ?? 0) ? { ...m, i } : best), { gas: 0 });
+  const peorDia = dias.reduce((best, d, i) => (d.gas > (best.gas ?? 0) ? { ...d, i } : best), { gas: 0 });
+  const traspasos = del.filter((x) => x.interno);
   return {
     n: del.length,
     ingresos: suma(ingresos),
@@ -204,9 +226,16 @@ export const resumenAnio = (libro, anio, conPrevisto) => {
     maxGasto: mayor(gastos),
     maxIngreso: mayor(ingresos),
     mediaMes: mesesConGasto ? suma(gastos) / mesesConGasto : 0,
+    mediaDia: gastos.length && diasMes ? suma(gastos) / diasMes : 0,
     peorMes: peorMes.gas > 0 ? peorMes : null,
+    peorDia: peorDia.gas > 0 ? peorDia : null,
     meses,
-    porTipo: Object.entries(porTipo).map(([tipo, total]) => ({ tipo, total })).sort((a, b) => b.total - a.total),
+    dias,
+    porTipo: agrupa(gastos, (x) => x.tipo).map((t) => ({ tipo: t.nombre, total: t.total })),
+    ingresosPorTipo: agrupa(ingresos, (x) => x.tipo).map((t) => ({ tipo: t.nombre, total: t.total })),
+    conceptos: agrupa(gastos, (x) => x.concepto.replace(/\s+/g, " ").slice(0, 34)).slice(0, 8),
     top: [...gastos].sort((a, b) => b.importe - a.importe).slice(0, 5),
+    traspasos: { n: traspasos.length, total: traspasos.reduce((s, x) => s + (x.ingreso ? x.importe : -x.importe), 0) },
+    lista: [...del].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.importe - a.importe),
   };
 };
