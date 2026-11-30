@@ -585,8 +585,8 @@
       "greeting": "Welcome back, {{name}}",
       "title": "Which space do you want to open?",
       "management": {
-        "title": "Empire-Gestión",
-        "description": "Tasks, habits, finances, calendar, Brain and journal — your day-to-day management dashboard."
+        "title": "Empire_Life",
+        "description": "Agenda, money, habits, health, goals and the people who matter: your day and how you are doing at everything, on one page."
       },
       "focus": {
         "title": "Empire-Focus",

@@ -17,20 +17,12 @@ import Contact from "./sections/Contact";
 import Empire from "./sections/Empire";
 import Radio from "./radio/Radio";
 import ProtectedRoute from "./portal/ProtectedRoute";
-import PortalLayout from "./portal/PortalLayout";
 import AppSelect from "./portal/pages/AppSelect";
 import Focus from "./portal/pages/Focus";
 const EmpireTest = lazy(() => import("./portal/pages/EmpireTest"));
-import PortalHome from "./portal/pages/Home";
-import Tasks from "./portal/pages/Tasks";
-import Habits from "./portal/pages/Habits";
-import Finances from "./portal/pages/Finances";
-import AccountDetail from "./portal/pages/AccountDetail";
-import RecurringPayments from "./portal/pages/RecurringPayments";
-import Budget from "./portal/pages/Budget";
-import Calendar from "./portal/pages/Calendar";
-import Brain from "./portal/pages/Brain";
-import Diario from "./portal/pages/Diario";
+const LifeLayout = lazy(() => import("./portal/life/LifeLayout"));
+const Life = lazy(() => import("./portal/life/Life"));
+const LifeDetalle = lazy(() => import("./portal/life/Life").then((m) => ({ default: m.LifeDetalle })));
 
 function MainPage() {
   return (
@@ -131,18 +123,24 @@ function App() {
                   </Suspense>
                 }
               />
-              <Route element={<PortalLayout />}>
-                <Route path="/clients/home" element={<PortalHome />} />
-                <Route path="/clients/tasks" element={<Tasks />} />
-                <Route path="/clients/habits" element={<Habits />} />
-                <Route path="/clients/finances" element={<Finances />} />
-                <Route path="/clients/finances/:accountId" element={<AccountDetail />} />
-                <Route path="/clients/finances/:accountId/recurring" element={<RecurringPayments />} />
-                <Route path="/clients/finances/:accountId/budget" element={<Budget />} />
-                <Route path="/clients/calendar" element={<Calendar />} />
-                <Route path="/clients/brain" element={<Brain />} />
-                <Route path="/clients/diario" element={<Diario />} />
+              <Route
+                element={
+                  <Suspense fallback={null}>
+                    <LifeLayout />
+                  </Suspense>
+                }
+              >
+                <Route path="/clients/life" element={<Suspense fallback={null}><Life /></Suspense>} />
+                <Route path="/clients/life/:seccion" element={<Suspense fallback={null}><LifeDetalle /></Suspense>} />
               </Route>
+              {/* The old Empire-Gestión pages were replaced by Empire_Life. */}
+              <Route path="/clients/home" element={<Navigate to="/clients/life" replace />} />
+              <Route path="/clients/tasks" element={<Navigate to="/clients/life" replace />} />
+              <Route path="/clients/habits" element={<Navigate to="/clients/life/habitos" replace />} />
+              <Route path="/clients/finances/*" element={<Navigate to="/clients/life/dinero" replace />} />
+              <Route path="/clients/calendar" element={<Navigate to="/clients/life/calendario" replace />} />
+              <Route path="/clients/brain" element={<Navigate to="/clients/life" replace />} />
+              <Route path="/clients/diario" element={<Navigate to="/clients/life" replace />} />
             </Route>
           </Routes>
         </div>

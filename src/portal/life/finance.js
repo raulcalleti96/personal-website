@@ -1,0 +1,144 @@
+// Pure helpers for the real finance plan (the document loaded from Supabase).
+// Nothing in here holds any personal numbers: the data only arrives after login.
+import { iso, eur, masDias } from "./util.jsx";
+
+const sign = (l) => (l.tipo === "Ingreso" ? 1 : -1);
+
+// What a line really moves: the REAL amount once it is known, otherwise the planned one.
+export const efecto = (l) => sign(l) * (l.real == null ? l.importe : l.real);
+export const pagado = (l) => l.real != null;
+
+export const porFecha = (a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999");
+
+// The cycle we are in today (or the nearest one).
+export const cicloActual = (doc, HOY) => {
+  const h = iso(HOY);
+  const m = doc.meses.find((x) => x.desde <= h && h <= x.hasta);
+  if (m) return m;
+  const antes = doc.meses.filter((x) => x.hasta < h);
+  return antes.length ? antes[antes.length - 1] : doc.meses[0];
+};
+
+export const paraVivir = (m) => m.lineas.reduce((s, l) => s + efecto(l), 0);
+export const paraVivirPrevisto = (m) => m.lineas.reduce((s, l) => s + sign(l) * l.importe, 0);
+
+export const gastosDelCiclo = (doc, m) => (doc.gastos || []).filter((g) => g.fecha >= m.desde && g.fecha <= m.hasta);
+
+// Running balance in date order: [{fecha, saldo}]
+export const saldos = (m) => {
+  let s = 0;
+  return [...m.lineas]
+    .filter((l) => l.fecha)
+    .sort(porFecha)
+    .map((l) => {
+      s += efecto(l);
+      return { fecha: l.fecha, saldo: s };
+    });
+};
+
+const GRUPOS = [
+  ["Variable", ["Variable"], "coral"],
+  ["Fijos", ["Fijo"], "azul"],
+  ["Deudas", ["Deuda"], "rojo"],
+  ["Anillo", ["Anillo"], "violeta"],
+  ["Reposición y Pocket", ["Pocket"], "cian"],
+  ["Navidad y puntuales", ["Navidad", "Regalo", "Puntual"], "ambar"],
+];
+export const porGrupo = (m) =>
+  GRUPOS.map(([nombre, tipos, color]) => {
+    const ls = m.lineas.filter((l) => tipos.includes(l.tipo));
+    return {
+      nombre,
+      color,
+      previsto: ls.reduce((s, l) => s + l.importe, 0),
+      real: ls.filter(pagado).reduce((s, l) => s + l.real, 0),
+      hecho: ls.filter(pagado).reduce((s, l) => s + l.importe, 0),
+    };
+  }).filter((g) => g.previsto > 0);
+
+// Month sequence of the plan with the year worked out (Diciembre 2026 → Junio 2027).
+const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const planAnio = (doc) => {
+  const primero = doc.meses[0];
+  const m0 = MESES_L.indexOf(doc.plan[0].mes.toLowerCase());
+  const y0 = primero.anio;
+  return doc.plan.map((p) => {
+    const mi = MESES_L.indexOf(p.mes.toLowerCase());
+    return { ...p, mesNum: mi, anio: mi >= m0 ? y0 : y0 + 1 };
+  });
+};
+
+// Plan rows: the months that have a real cycle use it, the rest use the plan figure.
+export const planFilas = (doc, HOY) => {
+  const ciclo = cicloActual(doc, HOY);
+  return planAnio(doc).map((p) => {
+    const hoja = doc.meses.find((m) => m.anio === p.anio && m.id === `${p.anio}-${String(p.mesNum + 1).padStart(2, "0")}`);
+    const pv = hoja ? paraVivir(hoja) : p.paraVivir;
+    return { ...p, paraVivir: pv, porDia: pv / 30, actual: hoja ? hoja.id === ciclo.id : false };
+  });
+};
+
+export const colchonFilas = (doc, HOY) => {
+  let acum = 0;
+  return planFilas(doc, HOY).map((p, i) => {
+    const c = doc.colchon[i] || { arbitraje: 0, extras: 0 };
+    const excedente = p.paraVivir - doc.media;
+    const alColchon = excedente + c.arbitraje + c.extras;
+    acum += alColchon;
+    return { mes: p.mes, paraVivir: p.paraVivir, excedente, arbitraje: c.arbitraje, extras: c.extras, alColchon, acumulado: acum };
+  });
+};
+
+export const devolucionesResumen = (doc) => {
+  const f = doc.devoluciones;
+  const suma = (k, solo) => f.filter((x) => (solo ? x.hecho : true)).reduce((s, x) => s + x[k], 0);
+  return {
+    raquel: { total: suma("raquel"), pagado: suma("raquel", true) },
+    conjunta: { total: suma("conjunta"), pagado: suma("conjunta", true) },
+  };
+};
+
+export const pocketViaje = (doc) => {
+  if (!doc.pocketViaje) return null;
+  const hechos = doc.meses.flatMap((m) => m.lineas).filter((l) => l.concepto.startsWith("Pocket · Viaje") && pagado(l)).length;
+  return { total: doc.pocketViaje.total, puesto: Math.min(doc.pocketViaje.total, hechos * doc.pocketViaje.porMes) };
+};
+
+// Next charge date of a monthly subscription (day of month, clamped to month length)
+export const proximoCobro = (dia, HOY) => {
+  const pon = (y, m) => new Date(y, m, Math.min(dia, new Date(y, m + 1, 0).getDate()));
+  let d = pon(HOY.getFullYear(), HOY.getMonth());
+  if (d < HOY) d = pon(HOY.getFullYear(), HOY.getMonth() + 1);
+  return iso(d);
+};
+const PALETA = ["#6E9BFF", "#E8875B", "#3DD68C", "#B39DFF", "#FFC24B", "#4FD1E8", "#FF6FA5", "#8A93A6"];
+export const suscripcionesReales = (doc, HOY) =>
+  doc.suscripciones.map((s, i) => ({ nombre: s.nombre, precio: s.precio, cada: "mes", cobro: proximoCobro(s.dia, HOY), color: PALETA[i % PALETA.length], letra: s.nombre[0] }));
+
+const ICONO_TIPO = { Anillo: "papeles", Deuda: "papeles", Fijo: "suscripciones", Variable: "casa", Pocket: "ahorro", Navidad: "regalo", Regalo: "regalo", Puntual: "papeles", Ingreso: "dinero" };
+
+// "Lo que vence": the unpaid dated lines of the next weeks, same shape as the sample items.
+export const venceReal = (doc, HOY) => {
+  const limite = iso(masDias(HOY, 45));
+  const desde = iso(masDias(HOY, -10));
+  return doc.meses
+    .flatMap((m) => m.lineas)
+    .filter((l) => l.fecha && !pagado(l) && l.importe > 0 && l.fecha >= desde && l.fecha <= limite)
+    .sort(porFecha)
+    .map((l) => ({
+      id: l.id,
+      que: l.concepto,
+      detalle: `${l.tipo === "Ingreso" ? "Entra" : "Sale"} ${eur(l.importe, true)}${l.aprox ? " · fecha aproximada" : ""} · ${l.tipo}`,
+      fecha: l.fecha,
+      tipo: ICONO_TIPO[l.tipo] || "papeles",
+    }));
+};
+
+// Immutable edits of the document
+export const conLinea = (doc, id, fn) => ({
+  ...doc,
+  meses: doc.meses.map((m) => ({ ...m, lineas: m.lineas.map((l) => (l.id === id ? fn(l) : l)) })),
+});
+
+export const valido = (d) =>
+  d && d.version === 1 && Array.isArray(d.meses) && d.meses.length && Array.isArray(d.plan) && Array.isArray(d.devoluciones) && Array.isArray(d.colchon);

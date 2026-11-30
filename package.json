@@ -20,6 +20,7 @@
     "framer-motion": "^11.18.2",
     "github-markdown-css": "^5.8.1",
     "i18next": "^24.2.2",
+    "ical.js": "^2.2.1",
     "node-fetch": "^3.3.2",
     "prop-types": "^15.8.1",
     "react": "^18.3.1",

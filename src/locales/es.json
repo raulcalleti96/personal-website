@@ -585,8 +585,8 @@
       "greeting": "Bienvenido de nuevo, {{name}}",
       "title": "¿Qué espacio quieres abrir?",
       "management": {
-        "title": "Empire-Gestión",
-        "description": "Tareas, hábitos, finanzas, calendario, Brain y diario — tu panel de gestión del día a día."
+        "title": "Empire_Life",
+        "description": "Agenda, dinero, hábitos, salud, objetivos y la gente que importa: tu día y cómo vas en todo, en una página."
       },
       "focus": {
         "title": "Empire-Focus",

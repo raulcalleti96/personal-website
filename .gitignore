@@ -138,3 +138,4 @@ private-audio/
 # Private exam-review page for Empire Test (kept out of the public repo)
 src/portal/test/
 .DS_Store
+private-data/

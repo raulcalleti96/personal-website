@@ -1,6 +1,6 @@
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FiGrid, FiClock, FiRadio, FiBookOpen, FiLogOut } from "react-icons/fi";
+import { FiActivity, FiClock, FiRadio, FiBookOpen, FiLogOut } from "react-icons/fi";
 import { supabase } from "../../supabaseClient";
 import { isRadioOnly, canSeeTest } from "../lib/access";
 import empireVideo from "../../assets/Empire.mp4";
@@ -18,8 +18,8 @@ const AppSelect = () => {
   const allApps = [
     {
       key: "management",
-      to: "/clients/home",
-      icon: FiGrid,
+      to: "/clients/life",
+      icon: FiActivity,
       title: t("portal.select.management.title"),
       description: t("portal.select.management.description"),
     },

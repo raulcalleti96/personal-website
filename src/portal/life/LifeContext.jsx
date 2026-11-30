@@ -1,0 +1,316 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { buildData } from "./data";
+import { supabase } from "../../supabaseClient";
+import { colorVar, desdeIso, iso, masDias } from "./util.jsx";
+import { conLinea, valido, venceReal } from "./finance";
+
+// Everything Empire_Life saves lives in this browser (localStorage), like the Panel de vida.
+const KEY = "empire_life:";
+const read = (k, def) => {
+  try {
+    const v = localStorage.getItem(KEY + k);
+    return v === null ? def : JSON.parse(v);
+  } catch {
+    return def;
+  }
+};
+const write = (k, v) => {
+  try {
+    localStorage.setItem(KEY + k, JSON.stringify(v));
+  } catch {
+    /* storage unavailable: the panel still works for this visit */
+  }
+};
+
+const Ctx = createContext(null);
+export const useLife = () => useContext(Ctx);
+
+const EXAMPLE_WEATHER = {
+  actual: { temp: 14, codigo: 3 },
+  max: 16,
+  min: 8,
+  horas: [
+    { h: 12, temp: 15, codigo: 2, lluvia: 5 },
+    { h: 15, temp: 16, codigo: 3, lluvia: 20 },
+    { h: 18, temp: 13, codigo: 61, lluvia: 70 },
+    { h: 21, temp: 10, codigo: 61, lluvia: 60 },
+  ],
+  lluviaDesde: 18,
+  ejemplo: true,
+};
+
+export const LifeProvider = ({ session, children }) => {
+  const user = session?.user;
+  const nombre = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "";
+
+  // ?hora=11:40 makes the panel think it is that time (handy for testing).
+  const AHORA = useMemo(() => {
+    const d = new Date();
+    const h = new URLSearchParams(window.location.search).get("hora");
+    if (h && /^\d{1,2}:\d{2}$/.test(h)) {
+      const [hh, mm] = h.split(":").map(Number);
+      d.setHours(hh, mm, 0, 0);
+    }
+    return d;
+  }, []);
+  const HOY = useMemo(() => {
+    const d = new Date(AHORA);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, [AHORA]);
+
+  const D = useMemo(() => buildData(HOY, nombre), [HOY, nombre]);
+
+  const [habitos, setHabitos] = useState(() => read("habitos", {}));
+  const [vence, setVence] = useState(() => read("vence", {}));
+  const [gastos, setGastos] = useState(() => read("gastos", []));
+  const [gente, setGente] = useState(() => read("gente", {}));
+  const [nota, setNota] = useState(() => read("nota", ""));
+  const [vistaCal, setVistaCal] = useState(() => read("vistaCal", "semana"));
+  const [tema, setTema] = useState(() => read("tema", "dark"));
+
+  // Real finance plan: a private document in Supabase (table life_finance, one row per user).
+  // undefined = still loading, null = none yet (the panel shows its sample data).
+  const [fin, setFinState] = useState(undefined);
+  const finRef = useRef(undefined);
+  const setFin = useCallback((doc) => {
+    finRef.current = doc;
+    setFinState(doc);
+  }, []);
+  const timerFin = useRef();
+  const userId = user?.id;
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      let doc = null;
+      try {
+        const { data, error } = await supabase.from("life_finance").select("data").maybeSingle();
+        if (!error && data && valido(data.data)) doc = data.data;
+      } catch {
+        /* table not created yet: fall through to the local copy */
+      }
+      if (!doc) {
+        const local = read("finanzas", null);
+        if (valido(local)) doc = local;
+      }
+      if (vivo) setFin(doc);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [userId, setFin]);
+
+  const [aviso, setAviso] = useState("");
+  const tAviso = useRef();
+  const avisar = useCallback((txt) => {
+    setAviso(txt);
+    clearTimeout(tAviso.current);
+    tAviso.current = setTimeout(() => setAviso(""), 2200);
+  }, []);
+
+  const guardarFin = useCallback(
+    (doc) => {
+      write("finanzas", doc); // local copy, also the fallback if the cloud save fails
+      clearTimeout(timerFin.current);
+      timerFin.current = setTimeout(async () => {
+        const { error } = await supabase.from("life_finance").upsert({ user_id: userId, data: doc, updated_at: new Date().toISOString() });
+        if (error) avisar("No se pudo guardar en la nube: queda en este navegador");
+      }, 600);
+    },
+    [userId, avisar],
+  );
+  const editarFin = useCallback(
+    (fn) => {
+      if (!finRef.current) return;
+      const next = fn(finRef.current);
+      setFin(next);
+      guardarFin(next);
+    },
+    [guardarFin, setFin],
+  );
+  const importarFin = useCallback(
+    (doc) => {
+      setFin(doc);
+      guardarFin(doc);
+    },
+    [guardarFin, setFin],
+  );
+
+  // Calendar: the user's secret iCal links live in life_calendar_sources; the edge function
+  // life-calendar downloads them and the page keeps title, time and place of each event.
+  const [fuentes, setFuentes] = useState([]);
+  const [calReal, setCalReal] = useState(null);
+  const [calEstado, setCalEstado] = useState("ejemplo"); // ejemplo | cargando | ok | error
+  const [calError, setCalError] = useState("");
+  const [calDlg, setCalDlg] = useState(false);
+  const cidDe = (f) => (/cumple|birthday/i.test(f.nombre) ? "cumples" : f.id);
+
+  const cargarCal = useCallback(async () => {
+    let src = [];
+    try {
+      const { data, error } = await supabase.from("life_calendar_sources").select("sources").maybeSingle();
+      if (!error && Array.isArray(data?.sources)) src = data.sources;
+    } catch {
+      /* table not created yet: the panel keeps its sample agenda */
+    }
+    setFuentes(src);
+    if (!src.length) {
+      setCalReal(null);
+      setCalEstado("ejemplo");
+      return;
+    }
+    setCalEstado("cargando");
+    try {
+      const { data: res, error } = await supabase.functions.invoke("life-calendar", { body: {} });
+      if (error || !Array.isArray(res?.fuentes)) throw new Error("function");
+      const { parseIcs } = await import("./icsParse");
+      const desde = masDias(new Date(HOY.getFullYear(), HOY.getMonth(), 1), -7);
+      const hasta = masDias(HOY, 60);
+      hasta.setHours(23, 59, 59);
+      const eventos = [];
+      const errores = [];
+      src.forEach((f) => {
+        const r = res.fuentes.find((x) => x.id === f.id);
+        if (r?.ok) eventos.push(...parseIcs(r.ics, cidDe(f), desde, hasta));
+        else errores.push(`${f.nombre}: ${r?.error || "sin respuesta"}`);
+      });
+      const ahora = new Date();
+      setCalReal({
+        fuente: "ical",
+        actualizado: `${iso(ahora)}T${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`,
+        calendarios: src.map((f) => ({ id: cidDe(f), nombre: f.nombre, color: f.color })),
+        eventos,
+      });
+      setCalError(errores.join(" · "));
+      setCalEstado(errores.length === src.length ? "error" : "ok");
+    } catch {
+      setCalError("No se pudo conectar con la función life-calendar");
+      setCalEstado("error");
+    }
+  }, [HOY]);
+  useEffect(() => {
+    cargarCal();
+  }, [cargarCal, userId]);
+
+  const guardarFuentes = useCallback(
+    async (lista) => {
+      const limpia = lista
+        .map((f, i) => ({ id: f.id || `c${Date.now().toString(36)}${i}`, nombre: f.nombre.trim() || `Calendario ${i + 1}`, color: f.color || "azul", url: f.url.trim() }))
+        .filter((f) => f.url);
+      const { error } = await supabase.from("life_calendar_sources").upsert({ user_id: userId, sources: limpia, updated_at: new Date().toISOString() });
+      if (error) {
+        avisar("No se pudieron guardar los calendarios (¿está creada la tabla?)");
+        return false;
+      }
+      await cargarCal();
+      return true;
+    },
+    [userId, avisar, cargarCal],
+  );
+
+  const guardar = useCallback((k, v, set) => {
+    set(v);
+    write(k, v);
+  }, []);
+
+  // Weather (Open-Meteo, no key). Only the city's coordinates leave the browser.
+  const [tiempo, setTiempo] = useState(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tiempo") === "ejemplo") {
+      setTiempo(EXAMPLE_WEATHER);
+      return undefined;
+    }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 3500);
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${D.persona.lat}&longitude=${D.persona.lon}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FMadrid&forecast_days=1`;
+    fetch(u, { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((j) => {
+        const hAhora = AHORA.getHours();
+        const horas = [];
+        for (let k = 1; k <= 4; k++) {
+          const h = Math.min(23, hAhora + k * 3 - 2);
+          if (horas.length && horas[horas.length - 1].h === h) continue;
+          horas.push({ h, temp: Math.round(j.hourly.temperature_2m[h]), codigo: j.hourly.weather_code[h], lluvia: j.hourly.precipitation_probability[h] });
+        }
+        let lluviaDesde = null;
+        for (let h = hAhora; h <= 23; h++) {
+          if (j.hourly.precipitation_probability[h] >= 50) {
+            lluviaDesde = h;
+            break;
+          }
+        }
+        setTiempo({
+          actual: { temp: Math.round(j.current.temperature_2m), codigo: j.current.weather_code },
+          max: Math.round(j.daily.temperature_2m_max[0]),
+          min: Math.round(j.daily.temperature_2m_min[0]),
+          horas,
+          lluviaDesde,
+        });
+      })
+      .catch(() => setTiempo(EXAMPLE_WEATHER))
+      .finally(() => clearTimeout(timer));
+    return () => {
+      ctl.abort();
+      clearTimeout(timer);
+    };
+  }, [D.persona.lat, D.persona.lon, AHORA]);
+
+  // Derived helpers
+  const CAL = calReal || D.calendario;
+  const eventos = useMemo(
+    () =>
+      CAL.eventos
+        .map((e) => ({ ...e, ini: desdeIso(e.inicio), fin: e.fin ? desdeIso(e.fin) : null }))
+        .sort((a, b) => a.ini - b.ini),
+    [CAL],
+  );
+
+  const colorCal = useCallback((id) => colorVar((CAL.calendarios.find((c) => c.id === id) || {}).color), [CAL]);
+
+  // "Lo que vence" and its toggle, for the real plan or for the sample data
+  const venceItems = useMemo(() => {
+    const base = fin ? venceReal(fin, HOY) : D.vence;
+    return base.map((v) => ({ ...v, hecho: fin ? false : !!vence[v.id] }));
+  }, [fin, D, HOY, vence]);
+  const toggleVence = (id) => {
+    if (fin) {
+      editarFin((doc) => conLinea(doc, id, (l) => ({ ...l, real: l.real == null ? l.importe : null })));
+      avisar("Apuntado como pagado");
+      return;
+    }
+    const nuevo = { ...vence };
+    if (nuevo[id]) delete nuevo[id];
+    else {
+      nuevo[id] = true;
+      avisar("Hecho. Uno menos.");
+    }
+    guardar("vence", nuevo, setVence);
+  };
+
+  const value = {
+    D, HOY, AHORA, eventos, tiempo, colorCal,
+    fin, editarFin, importarFin, venceItems, toggleVence,
+    CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
+    estado: { habitos, vence, gastos, gente, nota, vistaCal, tema },
+    set: {
+      habitos: (v) => guardar("habitos", v, setHabitos),
+      vence: (v) => guardar("vence", v, setVence),
+      gastos: (v) => guardar("gastos", v, setGastos),
+      gente: (v) => guardar("gente", v, setGente),
+      nota: (v) => guardar("nota", v, setNota),
+      vistaCal: (v) => guardar("vistaCal", v, setVistaCal),
+      tema: (v) => guardar("tema", v, setTema),
+    },
+    avisar, aviso,
+    reset: () => {
+      try {
+        Object.keys(localStorage).filter((k) => k.startsWith(KEY)).forEach((k) => localStorage.removeItem(k));
+      } catch {
+        /* nothing to clear */
+      }
+      window.location.reload();
+    },
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+};
