@@ -713,3 +713,7 @@
 .life .tarea-vacio { color: var(--texto-2); font-size: 13px; padding: 14px 4px; text-align: center; }
 .life .tarea-hechas { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .life .tarea-hechas .tarea-lista { width: 100%; }
+.life .mov-quitar { border: 0; background: none; color: var(--texto-3); font-size: 15px; line-height: 1; padding: 0 6px 0 0; opacity: 0; transition: opacity .15s; }
+.life .movimientos li:hover .mov-quitar, .life .mov-quitar:focus-visible { opacity: 1; }
+.life .mov-quitar:hover { color: var(--rojo); }
+@media (hover: none) { .life .mov-quitar { opacity: .55; } }

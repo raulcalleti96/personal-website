@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
 import { useHabitos } from "./HabitsHealth";
-import { cicloActual, devolucionesResumen, gastosDelCiclo, paraVivir, planFilas } from "./finance";
+import { cicloActual, devolucionesResumen, planFilas, quedaCiclo } from "./finance";
 import { Cabecera, Chip, Ico, DIAS, MESES, cap, colorVar, desdeIso, diasEntre, eur, fechaCorta, num } from "./util.jsx";
 
 // ── Lo que vence ───────────────────────────────────────
@@ -198,8 +198,7 @@ export const Datos = () => {
   const frases = [];
   if (fin) {
     const m = cicloActual(fin, HOY);
-    const gastado = gastosDelCiclo(fin, m).reduce((s, g) => s + g.importe, 0);
-    const queda = paraVivir(m) - gastado;
+    const queda = quedaCiclo(fin, m);
     const dif = queda - fin.media;
     frases.push(["dinero", <>Este ciclo tienes <b>{eur(queda)}</b> para vivir: <b>{eur(Math.abs(dif))}</b> {dif >= 0 ? "por encima" : "por debajo"} de tu media de {eur(fin.media)}.</>, dif >= 0 ? "verde" : "ambar"]);
     const r = devolucionesResumen(fin);

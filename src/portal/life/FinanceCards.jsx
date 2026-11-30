@@ -3,8 +3,8 @@ import { useLife } from "./LifeContext";
 import { Tarjeta, Cuenta } from "./Tarjeta";
 import { Anillo, area } from "./charts";
 import {
-  cicloActual, colchonFilas, conLinea, devolucionesResumen, efecto, gastosDelCiclo, pagado, paraVivir, paraVivirPrevisto,
-  planFilas, pocketViaje, porFecha, porGrupo, saldos,
+  cicloActual, colchonFilas, conLinea, devolucionesResumen, efecto, esIngreso, gastosDelCiclo, pagado, paraVivirPrevisto,
+  planFilas, pocketViaje, porFecha, porGrupo, quedaCiclo, saldos, totalesMovimientos,
 } from "./finance";
 import { Cabecera, Chip, Ico, MESES_C, colorVar, desdeIso, diasEntre, eur, fechaCorta, iso } from "./util.jsx";
 
@@ -21,8 +21,9 @@ export const FinDinero = ({ detalle = false }) => {
 
   const m = cicloActual(fin, HOY);
   const gastos = gastosDelCiclo(fin, m);
-  const gastado = gastos.reduce((s, g) => s + g.importe, 0);
-  const queda = paraVivir(m) - gastado;
+  const { gastado, ingresado } = totalesMovimientos(fin, m);
+  const queda = quedaCiclo(fin, m);
+  const [tipoMov, setTipoMov] = useState("gasto"); // what the dialog is adding
   const previsto = paraVivirPrevisto(m);
   const hoyIso = iso(HOY);
   const hasta = desdeIso(m.hasta);
@@ -30,7 +31,7 @@ export const FinDinero = ({ detalle = false }) => {
   const dif = queda - fin.media;
 
   // Balance curve across the cycle
-  const pts = saldos(m);
+  const pts = saldos(m, gastos);
   const ini = desdeIso(m.desde);
   const span = Math.max(1, diasEntre(ini, hasta));
   const puntos = pts.map((p) => ({ x: Math.min(1, Math.max(0, diasEntre(ini, desdeIso(p.fecha)) / span)), y: Math.max(0, p.saldo) }));
@@ -41,18 +42,31 @@ export const FinDinero = ({ detalle = false }) => {
   const grupos = porGrupo(m);
   const movs = [
     ...m.lineas.filter(pagado).map((l) => ({ id: l.id, fecha: l.fecha || m.desde, concepto: l.concepto, importe: efecto(l), color: l.tipo === "Ingreso" ? "verde" : "gris" })),
-    ...gastos.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, importe: -g.importe, color: "coral", propio: true })),
+    ...gastos.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, importe: esIngreso(g) ? g.importe : -g.importe, color: esIngreso(g) ? "verde" : "coral", propio: true })),
   ].sort((x, y) => y.fecha.localeCompare(x.fecha));
 
-  const guardarGasto = (ev) => {
+  const abreMov = (tipo) => {
+    setTipoMov(tipo);
+    const dlg = dlgGasto.current;
+    dlg.querySelector("form").reset();
+    dlg.querySelector('[name="fecha"]').value = hoyIso;
+    dlg.showModal();
+  };
+  const guardarMov = (ev) => {
     ev.preventDefault();
     const f = new FormData(ev.target);
     const importe = parseFloat(String(f.get("importe")).replace(/\./g, "").replace(",", "."));
     if (!(importe > 0)) return avisar("Pon un importe, por ejemplo 24,90");
-    editarFin((d) => ({ ...d, gastos: [...(d.gastos || []), { id: "g" + Date.now(), fecha: hoyIso, concepto: String(f.get("concepto")).trim() || "Gasto", importe }] }));
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(f.get("fecha"))) ? String(f.get("fecha")) : hoyIso;
+    const ingreso = tipoMov === "ingreso";
+    editarFin((d) => ({
+      ...d,
+      gastos: [...(d.gastos || []), { id: "g" + Date.now(), fecha, tipo: tipoMov, concepto: String(f.get("concepto")).trim() || (ingreso ? "Ingreso" : "Gasto"), importe }],
+    }));
     dlgGasto.current.close();
-    avisar(`Apuntado: ${eur(importe, true)}`);
+    avisar(`${ingreso ? "Ingreso" : "Gasto"} apuntado: ${eur(importe, true)}`);
   };
+  const quitaMov = (id) => editarFin((d) => ({ ...d, gastos: (d.gastos || []).filter((g) => g.id !== id) }));
   const abrirReal = (l) => {
     setEdit(l);
     setTimeout(() => dlgReal.current?.showModal(), 0);
@@ -72,9 +86,10 @@ export const FinDinero = ({ detalle = false }) => {
   return (
     <Tarjeta id="dinero" className="t-dinero">
       <Cabecera icono="dinero" titulo={`Dinero · ${m.nombre.toLowerCase()}`}>
-        <button className="boton boton-fuerte" onClick={() => { dlgGasto.current.querySelector("form").reset(); dlgGasto.current.showModal(); }}>
-          <Ico n="mas" />Gasto
-        </button>
+        <div className="t-acciones">
+          <button className="boton boton-suave" onClick={() => abreMov("ingreso")}><Ico n="mas" />Ingreso</button>
+          <button className="boton boton-fuerte" onClick={() => abreMov("gasto")}><Ico n="mas" />Gasto</button>
+        </div>
       </Cabecera>
       <div className="dinero-cima">
         <div className="dinero-grande">
@@ -87,7 +102,8 @@ export const FinDinero = ({ detalle = false }) => {
           <div className="dinero-chips">
             <Chip cls={dif >= 0 ? "chip-bien" : "chip-mal"}><Ico n={dif >= 0 ? "subida" : "bajada"} />{eur(Math.abs(dif))} {dif >= 0 ? "por encima" : "por debajo"} de tu media ({eur(fin.media)})</Chip>
             <Chip>Previsto: {eur(previsto)}</Chip>
-            {gastado > 0 && <Chip>Día a día: {eur(gastado, true)}</Chip>}
+            {gastado > 0 && <Chip>Gastado día a día: {eur(gastado, true)}</Chip>}
+            {ingresado > 0 && <Chip cls="chip-bien">Ingresos extra: +{eur(ingresado, true)}</Chip>}
           </div>
         </div>
         <div className="dinero-graf">
@@ -118,7 +134,10 @@ export const FinDinero = ({ detalle = false }) => {
             {(detalle ? movs : movs.slice(0, 5)).map((g) => (
               <li key={g.id}>
                 <span><i style={{ background: colorVar(g.color) }} />{g.concepto}<small>{fechaCorta(desdeIso(g.fecha))}</small></span>
-                <b style={g.importe > 0 ? { color: "var(--verde)" } : undefined}>{g.importe > 0 ? "+" : "−"}{eur(Math.abs(g.importe), true)}</b>
+                <b style={g.importe > 0 ? { color: "var(--verde)" } : undefined}>
+                  {g.propio && <button className="mov-quitar" onClick={() => quitaMov(g.id)} title="Quitar este movimiento" aria-label={`Quitar ${g.concepto}`}>×</button>}
+                  {g.importe > 0 ? "+" : "−"}{eur(Math.abs(g.importe), true)}
+                </b>
               </li>
             ))}
             {!movs.length && <li><span>Aún no hay movimientos apuntados</span></li>}
@@ -145,10 +164,18 @@ export const FinDinero = ({ detalle = false }) => {
       )}
 
       <dialog className="modal" ref={dlgGasto}>
-        <form method="dialog" onSubmit={guardarGasto}>
-          <h3>Gasto del día a día</h3>
-          <label>Concepto<input name="concepto" required placeholder="Comida, café…" autoComplete="off" /></label>
+        <form method="dialog" onSubmit={guardarMov}>
+          <h3>{tipoMov === "ingreso" ? "Nuevo ingreso" : "Nuevo gasto"}</h3>
+          <div className="segmento" role="tablist" style={{ marginBottom: 14 }}>
+            <button type="button" role="tab" aria-selected={tipoMov === "gasto"} onClick={() => setTipoMov("gasto")}>Gasto</button>
+            <button type="button" role="tab" aria-selected={tipoMov === "ingreso"} onClick={() => setTipoMov("ingreso")}>Ingreso</button>
+          </div>
+          <label>Concepto<input name="concepto" required placeholder={tipoMov === "ingreso" ? "Bizum, devolución, venta…" : "Comida, café…"} autoComplete="off" /></label>
           <label>Importe (€)<input name="importe" required inputMode="decimal" placeholder="24,90" autoComplete="off" /></label>
+          <label>Fecha<input name="fecha" type="date" /></label>
+          <p className="nota-pie" style={{ marginTop: 0, marginBottom: 12 }}>
+            {tipoMov === "ingreso" ? "Suma a lo que te queda para vivir este ciclo." : "Resta de lo que te queda para vivir este ciclo."}
+          </p>
           <div className="modal-botones">
             <button type="button" className="boton boton-suave" onClick={() => dlgGasto.current.close()}>Cancelar</button>
             <button type="submit" className="boton boton-fuerte">Guardar</button>

@@ -22,17 +22,33 @@ export const cicloActual = (doc, HOY) => {
 export const paraVivir = (m) => m.lineas.reduce((s, l) => s + efecto(l), 0);
 export const paraVivirPrevisto = (m) => m.lineas.reduce((s, l) => s + sign(l) * l.importe, 0);
 
+// Movements the user adds by hand (daily expenses and extra income) that fall inside a cycle
 export const gastosDelCiclo = (doc, m) => (doc.gastos || []).filter((g) => g.fecha >= m.desde && g.fecha <= m.hasta);
+export const esIngreso = (g) => g.tipo === "ingreso";
+export const totalesMovimientos = (doc, m) => {
+  const ms = gastosDelCiclo(doc, m);
+  return {
+    gastado: ms.filter((g) => !esIngreso(g)).reduce((s, g) => s + g.importe, 0),
+    ingresado: ms.filter(esIngreso).reduce((s, g) => s + g.importe, 0),
+  };
+};
+// What is left to live on in the cycle: the plan, plus extra income, minus what was spent day to day
+export const quedaCiclo = (doc, m) => {
+  const t = totalesMovimientos(doc, m);
+  return paraVivir(m) + t.ingresado - t.gastado;
+};
 
 // Running balance in date order: [{fecha, saldo}]
-export const saldos = (m) => {
+export const saldos = (m, movimientos = []) => {
   let s = 0;
-  return [...m.lineas]
-    .filter((l) => l.fecha)
+  return [
+    ...m.lineas.filter((l) => l.fecha).map((l) => ({ fecha: l.fecha, delta: efecto(l) })),
+    ...movimientos.map((g) => ({ fecha: g.fecha, delta: esIngreso(g) ? g.importe : -g.importe })),
+  ]
     .sort(porFecha)
-    .map((l) => {
-      s += efecto(l);
-      return { fecha: l.fecha, saldo: s };
+    .map((x) => {
+      s += x.delta;
+      return { fecha: x.fecha, saldo: s };
     });
 };
 
@@ -73,7 +89,8 @@ export const planFilas = (doc, HOY) => {
   const ciclo = cicloActual(doc, HOY);
   return planAnio(doc).map((p) => {
     const hoja = doc.meses.find((m) => m.anio === p.anio && m.id === `${p.anio}-${String(p.mesNum + 1).padStart(2, "0")}`);
-    const pv = hoja ? paraVivir(hoja) : p.paraVivir;
+    // extra income of the cycle raises what is left to live on; day-to-day spending does not (the plan already assumes it)
+    const pv = hoja ? paraVivir(hoja) + totalesMovimientos(doc, hoja).ingresado : p.paraVivir;
     return { ...p, paraVivir: pv, porDia: pv / 30, actual: hoja ? hoja.id === ciclo.id : false };
   });
 };
