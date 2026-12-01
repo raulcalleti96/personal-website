@@ -2,6 +2,7 @@
 // Nothing in here holds any personal numbers: the data only arrives after login.
 import { iso, eur, masDias } from "./util.jsx";
 import { clasifica } from "./bankParse";
+import { categoriaDe } from "./categorias";
 
 const sign = (l) => (l.tipo === "Ingreso" ? 1 : -1);
 
@@ -248,8 +249,13 @@ export const resumenRango = (libro, desde, hasta, conPrevisto, { porMeses = fals
   });
   const agrupa = (lista, clave) => {
     const o = {};
-    lista.forEach((x) => (o[clave(x)] = (o[clave(x)] || 0) + x.importe));
-    return Object.entries(o).map(([nombre, total]) => ({ nombre, total })).sort((a, b) => b.total - a.total);
+    const colores = {};
+    lista.forEach((x) => {
+      const k = clave(x);
+      o[k] = (o[k] || 0) + x.importe;
+      if (x.catColor && !colores[k]) colores[k] = x.catColor;
+    });
+    return Object.entries(o).map(([nombre, total]) => ({ nombre, total, color: colores[nombre] })).sort((a, b) => b.total - a.total);
   };
   const mayor = (l) => l.reduce((best, x) => (!best || x.importe > best.importe ? x : best), null);
   const mesesConGasto = meses.filter((m) => m.gas > 0).length;
@@ -273,8 +279,8 @@ export const resumenRango = (libro, desde, hasta, conPrevisto, { porMeses = fals
     peorDia: peorDia.gas > 0 ? peorDia : null,
     meses,
     dias,
-    porTipo: agrupa(gastos, (x) => x.tipo).map((t) => ({ tipo: t.nombre, total: t.total })),
-    ingresosPorTipo: agrupa(ingresos, (x) => x.tipo).map((t) => ({ tipo: t.nombre, total: t.total })),
+    porTipo: agrupa(gastos, (x) => x.catNombre || x.tipo).map((t) => ({ tipo: t.nombre, total: t.total, color: t.color })),
+    ingresosPorTipo: agrupa(ingresos, (x) => x.catNombre || x.tipo).map((t) => ({ tipo: t.nombre, total: t.total, color: t.color })),
     conceptos: agrupa(gastos, (x) => x.concepto.replace(/\s+/g, " ").slice(0, 34)).slice(0, 8),
     top: [...gastos].sort((a, b) => b.importe - a.importe).slice(0, 5),
     traspasos: { n: traspasos.length, total: traspasos.reduce((t, x) => t + (x.ingreso ? x.importe : -x.importe), 0) },
@@ -287,4 +293,76 @@ export const resumenAnio = (libro, anio, conPrevisto, mes = null) => {
   if (mes === null) return resumenRango(libro, `${anio}-01-01`, `${anio}-12-31`, conPrevisto, { porMeses: true });
   const m = String(mes + 1).padStart(2, "0");
   return resumenRango(libro, `${anio}-${m}-01`, `${anio}-${m}-${String(new Date(anio, mes + 1, 0).getDate()).padStart(2, "0")}`, conPrevisto);
+};
+
+// Ledger built from the accounts the user selected (ids) and their movements.
+// With several accounts selected, transfers between the user's own accounts cancel out.
+export const libroDeCuentas = ({ doc, cuentas, movs, sel }) => {
+  const out = [];
+  const varias = sel.length > 1;
+  let usaPlan = false;
+  let corte = null;
+  sel.forEach((id) => {
+    const cuenta = cuentas.find((c) => c.id === id);
+    if (!cuenta) return;
+    const cfg = cuenta.config || {};
+    const filas = movs[id] || [];
+    filas.forEach((r) => {
+      const m = { d: r.concepto, c: r.banco_cat || "", i: Number(r.importe), f: r.fecha, s: r.saldo };
+      const k = clasifica(m, cfg.reglas);
+      const cat = categoriaDe(r.concepto, r.categoria, cfg);
+      out.push({
+        id: r.id,
+        fecha: r.fecha,
+        concepto: r.concepto,
+        tipo: k.tipo,
+        importe: Math.abs(m.i),
+        ingreso: k.ingreso,
+        interno: k.interno || (varias && Boolean(k.entreCuentas)),
+        real: true,
+        banco: true,
+        manual: r.manual,
+        cuentaId: id,
+        cuentaNombre: cuenta.nombre,
+        cuentaColor: cuenta.color,
+        categoria: cat?.id || null,
+        catNombre: cat?.nombre || null,
+        catColor: cat?.color || null,
+        explicita: Boolean(r.categoria),
+      });
+    });
+    if (cfg.plan && doc) {
+      usaPlan = true;
+      const ultima = filas.length ? filas[filas.length - 1].fecha : null;
+      if (ultima && (!corte || ultima > corte)) corte = ultima;
+    }
+  });
+  if (usaPlan && doc) {
+    doc.meses.forEach((m) => {
+      m.lineas.forEach((l) => {
+        const real = pagado(l);
+        const importe = real ? l.real : l.importe;
+        const fecha = l.fecha || m.hasta;
+        if (!importe || (corte && fecha <= corte)) return;
+        out.push({ id: l.id, fecha, concepto: l.concepto, tipo: l.tipo, importe, ingreso: l.tipo === "Ingreso", real });
+      });
+    });
+    (doc.gastos || []).forEach((g) => {
+      if (corte && g.fecha <= corte) return;
+      out.push({ id: g.id, fecha: g.fecha, concepto: g.concepto, tipo: esIngreso(g) ? "Ingreso extra" : "Día a día", importe: g.importe, ingreso: esIngreso(g), real: true });
+    });
+  }
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+};
+
+// Real balance of one account (the statement's own balance column) at the end of a day
+export const saldoDeFilas = (filas, fecha) => {
+  const con = filas.filter((r) => r.saldo !== null && r.saldo !== undefined);
+  if (!con.length) return null;
+  let s = Number(con[0].saldo) - Number(con[0].importe);
+  for (const r of con) {
+    if (r.fecha > fecha) break;
+    s = Number(r.saldo);
+  }
+  return s;
 };

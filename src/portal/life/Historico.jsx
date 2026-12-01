@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
-import { ciclosDeCobro, libroMayor, resumenAnio, resumenRango, saldoEn, sumaDias } from "./finance";
+import { ciclosDeCobro, libroDeCuentas, libroMayor, resumenAnio, resumenRango, saldoDeFilas, saldoEn, sumaDias } from "./finance";
+import { CategoriasDialog, CuentasDialog, ImportarDialog, MovDialog, colorCuenta } from "./CuentasUI";
 import { extraerCuentaPersonal, fusionaBanco, parseCsv } from "./bankParse";
 import { Cabecera, Ico, MESES, MESES_C, cap, desdeIso, eur, fechaCorta } from "./util.jsx";
 
@@ -23,23 +24,42 @@ const Kpi = ({ titulo, valor, pie, tono }) => (
 
 // History of money in and out: by year, or one month at a time
 const Historico = () => {
-  const { fin, HOY, editarFin, avisar } = useLife();
+  const { fin, HOY, editarFin, avisar, cuentasApi } = useLife();
+  const { cuentas, movs, cargarMovs } = cuentasApi;
+  const usaCuentas = Array.isArray(cuentas) && cuentas.length > 0;
   const [conPrevisto, setConPrevisto] = useState(false);
   const [modo, setModo] = useState(null); // "ciclos" (from each pay day) | "meses" (calendar); null = decide from the data
   const [mes, setMes] = useState(null); // calendar month 0-11, null = whole year
   const [cicloSel, setCicloSel] = useState(null); // index into `ciclos`, null = whole year
   const [verTodos, setVerTodos] = useState(false);
+  const [selManual, setSelManual] = useState(null); // account ids shown; null = all of them
+  const [dlg, setDlg] = useState(null); // "cuentas" | "categorias" | "importar" | "nuevo" | { mov }
   const fichero = useRef(null);
-  const libro = useMemo(() => (fin ? libroMayor(fin) : []), [fin]);
+  const idsTodas = useMemo(() => (usaCuentas ? cuentas.map((c) => c.id) : []), [usaCuentas, cuentas]);
+  const sel = useMemo(() => (selManual ? selManual.filter((id) => idsTodas.includes(id)) : idsTodas), [selManual, idsTodas]);
+  const todasSel = sel.length === idsTodas.length;
+  const selClave = sel.join(",");
+  useEffect(() => {
+    if (sel.length) cargarMovs(sel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selClave, cargarMovs]);
+  const movsListos = sel.every((id) => id in movs);
+  const libro = useMemo(
+    () => (usaCuentas ? libroDeCuentas({ doc: fin, cuentas, movs, sel }) : fin ? libroMayor(fin) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fin, usaCuentas, cuentas, movs, selClave],
+  );
   const anios = useMemo(() => [...new Set(libro.map((x) => Number(x.fecha.slice(0, 4))).concat(HOY.getFullYear()))].sort((a, b) => a - b), [libro, HOY]);
   const [anio, setAnio] = useState(HOY.getFullYear());
   const ciclos = useMemo(() => ciclosDeCobro(libro), [libro]);
 
-  if (!fin) {
+  if (!fin && !usaCuentas) {
     return (
       <Tarjeta id="historico" className="t-historico">
         <Cabecera icono="historico" titulo="Histórico" />
-        <p className="tarea-vacio">Importa tu plan de finanzas (abajo del todo, «Importar plan de finanzas») para ver tu histórico por años.</p>
+        <p className="tarea-vacio">{cuentas === undefined ? "Cargando tus cuentas…" : "Aún no tienes cuentas. Crea una desde aquí, o importa tu plan de finanzas (abajo del todo, «Importar plan de finanzas»)."}</p>
+        {cuentas !== undefined && cuentas !== null && <button className="boton boton-suave" onClick={() => setDlg("cuentas")}><Ico n="mas" />Crear cuentas</button>}
+        <CuentasDialog abierto={dlg === "cuentas"} onClose={() => setDlg(null)} />
       </Tarjeta>
     );
   }
@@ -81,11 +101,31 @@ const Historico = () => {
   const titulo = ciclo ? `Histórico · ${nombrePeriodo}` : esPeriodo ? `Histórico · ${nombrePeriodo}` : `Histórico ${anio}`;
   const rangoTxt = esPeriodo ? `${fechaCorta(desdeIso(r.desde))} – ${fechaCorta(desdeIso(r.hasta))}` : null;
   const lista = verTodos ? r.lista : r.lista.slice(0, 40);
-  // Real balance of the bank account (the statement's own balance column), which includes own transfers
-  const b = fin.banco;
-  const hastaSaldo = b && r.hasta > b.hasta ? b.hasta : r.hasta;
-  const apertura = b && r.desde <= b.hasta ? saldoEn(b, sumaDias(r.desde, -1)) : null;
-  const cierre = b && r.desde <= b.hasta ? saldoEn(b, hastaSaldo) : null;
+  // Real balance of the bank account(s) (the statement's own balance column), which includes own transfers
+  let apertura = null;
+  let cierre = null;
+  let hastaSaldo = r.hasta;
+  if (usaCuentas) {
+    sel.forEach((id) => {
+      const filas = movs[id] || [];
+      const ultima = filas.length ? filas[filas.length - 1].fecha : null;
+      if (!ultima || r.desde > ultima) return;
+      const a0 = saldoDeFilas(filas, sumaDias(r.desde, -1));
+      const hasta = r.hasta > ultima ? ultima : r.hasta;
+      const c0 = saldoDeFilas(filas, hasta);
+      if (a0 === null || c0 === null) return;
+      apertura = (apertura ?? 0) + a0;
+      cierre = (cierre ?? 0) + c0;
+      if (hasta < hastaSaldo) hastaSaldo = hasta;
+    });
+  } else {
+    const bk = fin.banco;
+    if (bk && r.desde <= bk.hasta) {
+      hastaSaldo = r.hasta > bk.hasta ? bk.hasta : r.hasta;
+      apertura = saldoEn(bk, sumaDias(r.desde, -1));
+      cierre = saldoEn(bk, hastaSaldo);
+    }
+  }
 
   return (
     <Tarjeta id="historico" className="t-historico">
@@ -106,6 +146,40 @@ const Historico = () => {
           </div>
         </div>
       </Cabecera>
+
+      {cuentas !== undefined && (
+        <>
+          <div className="hist-cuentas" aria-label="Cuenta">
+            {usaCuentas && (
+              <>
+                <button aria-pressed={todasSel} onClick={() => setSelManual(null)}>Todas las cuentas</button>
+                {cuentas.map((c) => (
+                  <button
+                    key={c.id}
+                    aria-pressed={!todasSel && sel.includes(c.id)}
+                    onClick={() => setSelManual(todasSel ? [c.id] : sel.includes(c.id) ? (sel.length > 1 ? sel.filter((x) => x !== c.id) : sel) : [...sel, c.id])}
+                  >
+                    <i className="cuenta-punto" style={{ background: colorCuenta(c.color) }} />
+                    {c.nombre}
+                    {(c.miembros || []).length > 1 ? " · compartida" : ""}
+                  </button>
+                ))}
+              </>
+            )}
+            {cuentas !== null && <button onClick={() => setDlg("cuentas")}><Ico n="mas" />{usaCuentas ? "Cuentas" : "Crear cuentas"}</button>}
+          </div>
+          {usaCuentas && (
+            <div className="hist-herramientas">
+              <button className="boton boton-suave" onClick={() => setDlg("nuevo")}><Ico n="mas" />Movimiento</button>
+              <button className="boton boton-suave" onClick={() => setDlg("categorias")} disabled={sel.length !== 1} title={sel.length === 1 ? "Categorías y colores de esta cuenta" : "Elige una sola cuenta para editar sus categorías"}>Categorías y colores</button>
+              <button className="boton boton-suave" onClick={() => setDlg("importar")}>Importar extracto</button>
+            </div>
+          )}
+          {cuentas === null && (
+            <p className="nota-pie" style={{ marginTop: 0, marginBottom: 14 }}>Para tener varias cuentas, categorías y compartir con otra persona, ejecuta <b>life_accounts.sql</b> en Supabase. Mientras tanto ves tu cuenta personal.</p>
+          )}
+        </>
+      )}
 
       <div className="hist-meses-sel" role="tablist" aria-label={modoEf === "ciclos" ? "Ciclo" : "Mes"}>
         <button role="tab" aria-selected={modoEf === "ciclos" ? cicloSel === null : mes === null} onClick={() => { setMes(null); setCicloSel(null); }}>Año</button>
@@ -137,7 +211,7 @@ const Historico = () => {
             <Kpi titulo="Ingresos" valor={eur(r.ingresos)} tono="pos" pie={hayAntes ? <Delta ahora={r.ingresos} antes={antes.ingresos} de={de} /> : <em>{r.maxIngreso ? `Mayor: ${r.maxIngreso.concepto.slice(0, 28)}` : ""}</em>} />
             <Kpi titulo="Gastos" valor={eur(r.gastos)} pie={hayAntes ? <Delta ahora={r.gastos} antes={antes.gastos} malSiSube de={de} /> : null} />
             <Kpi titulo="Balance" valor={`${r.balance > 0 ? "+" : ""}${eur(r.balance)}`} tono={r.balance >= 0 ? "pos" : "neg"} pie={r.ahorro !== null ? <em>{Math.round(r.ahorro * 100)} % de lo que ingresas</em> : null} />
-            {cierre !== null && (
+            {cierre !== null && apertura !== null && (
               <Kpi
                 titulo="Saldo real en cuenta"
                 valor={eur(cierre)}
@@ -180,12 +254,12 @@ const Historico = () => {
 
           <div className="hist-pie">
             <div>
-              <h3 className="hist-h">Gasto por tipo</h3>
+              <h3 className="hist-h">Gasto por {usaCuentas ? "categoría" : "tipo"}</h3>
               <ul className="categorias">
                 {r.porTipo.map((t, i) => (
                   <li key={t.tipo} style={{ "--i": i }}>
-                    <div><span>{t.tipo}</span><b>{eur(t.total)} <small>{Math.round((t.total / r.gastos) * 100)} %</small></b></div>
-                    <div className="barra fina"><span style={{ "--p": t.total / maxTipo, background: "var(--coral)" }} /></div>
+                    <div><span className="hl-cat">{t.color && <i style={{ background: t.color }} />}{t.tipo}</span><b>{eur(t.total)} <small>{Math.round((t.total / r.gastos) * 100)} %</small></b></div>
+                    <div className="barra fina"><span style={{ "--p": t.total / maxTipo, background: t.color || "var(--coral)" }} /></div>
                   </li>
                 ))}
               </ul>
@@ -225,9 +299,9 @@ const Historico = () => {
               <h3 className="hist-h">Todos los movimientos del {ciclo ? nombrePeriodo : MESES[mes]}</h3>
               <ul>
                 {lista.map((x) => (
-                  <li key={x.id} className={x.interno ? "interno" : ""}>
+                  <li key={x.id} className={`${x.interno ? "interno" : ""} ${usaCuentas && x.cuentaId ? "clic" : ""}`} onClick={() => usaCuentas && x.cuentaId && setDlg({ mov: x })}>
                     <span className="hl-fecha">{fechaCorta(desdeIso(x.fecha))}</span>
-                    <span className="hl-texto">{x.concepto.slice(0, 48)}<small>{x.tipo}{x.real ? "" : " · previsto"}</small></span>
+                    <span className="hl-texto">{x.concepto.slice(0, 48)}<small className="hl-cat">{x.catColor && <i style={{ background: x.catColor }} />}{x.catNombre || x.tipo}{!todasSel && sel.length === 1 ? "" : x.cuentaNombre ? ` · ${x.cuentaNombre}` : ""}{x.real ? "" : " · previsto"}</small></span>
                     <b className={x.interno ? "" : x.ingreso ? "pos" : ""}>{x.ingreso ? "+" : "−"}{eur(x.importe, true)}</b>
                   </li>
                 ))}
@@ -254,14 +328,22 @@ const Historico = () => {
         </div>
       )}
 
-      <div className="hist-import">
-        <input ref={fichero} type="file" accept=".csv,text/csv" hidden onChange={importa} />
-        <button className="boton boton-suave" onClick={() => fichero.current?.click()}><Ico n="mas" />Importar extracto del banco (CSV de Revolut)</button>
-        <p className="nota-pie" style={{ margin: 0 }}>
-          {fin.banco ? <>Extracto cargado: <b>{fechaCorta(desdeIso(fin.banco.desde))} {desdeIso(fin.banco.desde).getFullYear()}</b> – <b>{fechaCorta(desdeIso(fin.banco.hasta))} {desdeIso(fin.banco.hasta).getFullYear()}</b> · {fin.banco.movs.length} movimientos. Después de esa fecha cuenta tu plan y lo que apuntes a mano. </> : "Aún no hay extracto cargado. "}
-          Sube de nuevo el extracto cuando quieras actualizarlo: no duplica lo ya importado.
-        </p>
-      </div>
+      {!usaCuentas && (
+        <div className="hist-import">
+          <input ref={fichero} type="file" accept=".csv,text/csv" hidden onChange={importa} />
+          <button className="boton boton-suave" onClick={() => fichero.current?.click()}><Ico n="mas" />Importar extracto del banco (CSV de Revolut)</button>
+          <p className="nota-pie" style={{ margin: 0 }}>
+            {fin.banco ? <>Extracto cargado: <b>{fechaCorta(desdeIso(fin.banco.desde))} {desdeIso(fin.banco.desde).getFullYear()}</b> – <b>{fechaCorta(desdeIso(fin.banco.hasta))} {desdeIso(fin.banco.hasta).getFullYear()}</b> · {fin.banco.movs.length} movimientos. Después de esa fecha cuenta tu plan y lo que apuntes a mano. </> : "Aún no hay extracto cargado. "}
+            Sube de nuevo el extracto cuando quieras actualizarlo: no duplica lo ya importado.
+          </p>
+        </div>
+      )}
+      {usaCuentas && !movsListos && <p className="nota-pie">Cargando movimientos…</p>}
+
+      <CuentasDialog abierto={dlg === "cuentas"} onClose={() => setDlg(null)} />
+      <CategoriasDialog abierto={dlg === "categorias"} onClose={() => setDlg(null)} cuenta={(cuentas || []).find((c) => c.id === sel[0])} />
+      <ImportarDialog abierto={dlg === "importar"} onClose={() => setDlg(null)} />
+      <MovDialog abierto={dlg === "nuevo" || Boolean(dlg && dlg.mov)} onClose={() => setDlg(null)} mov={dlg && dlg.mov ? dlg.mov : null} cuentaIdNueva={sel.length === 1 ? sel[0] : ""} />
     </Tarjeta>
   );
 };

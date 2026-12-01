@@ -764,3 +764,43 @@
 .life .hl-texto small { color: var(--texto-3); font-size: 11px; }
 .life .hist-lista b.pos { color: var(--verde); }
 .life .hist-import { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--borde); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* ── Cuentas, categorías y movimientos ───────────────────── */
+.life .cuenta-fila, .life .cuenta-nueva { background: var(--tarjeta-2); border-radius: 15px; padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+.life .cuenta-nueva h4, .life .modal h4 { font-size: 12.5px; font-weight: 700; color: var(--texto-2); margin: 0; }
+.life .cuenta-cab { display: grid; grid-template-columns: 14px minmax(0, 1fr) 120px; gap: 8px; align-items: center; }
+.life .cuenta-punto { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+.life .cuenta-fila input, .life .cuenta-nueva input:not([type="color"]):not([type="checkbox"]), .life .cat-nueva input:not([type="color"]), .life .cuenta-compartir input, .life .cat-lista input:not([type="color"]) {
+  font: inherit; font-size: 14px; color: var(--texto); background: var(--tarjeta); border: 1px solid var(--borde-2); border-radius: 10px; padding: 8px 10px; outline: none; min-width: 0; width: 100%; }
+.life .cuenta-fila input:focus, .life .cat-nueva input:focus, .life .cat-lista input:focus { border-color: var(--coral); }
+.life .cuenta-fila select, .life .cuenta-nueva select, .life .cat-nueva select, .life .imp-lista select { font: inherit; font-size: 13px; color: var(--texto); background: var(--tarjeta); border: 1px solid var(--borde-2); border-radius: 10px; padding: 8px 8px; outline: none; min-width: 0; }
+.life .cuenta-miembros { display: flex; flex-wrap: wrap; gap: 6px; }
+.life .chip-x { border: 0; background: none; color: inherit; margin-left: 4px; padding: 0 2px; font-size: 14px; line-height: 1; cursor: pointer; opacity: .7; }
+.life .cuenta-compartir { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.life .color-libre { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; flex: none; }
+.life .hab-colores { align-items: center; }
+.life .cat-lista, .life .cat-reglas { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.life .cat-lista li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 24px; gap: 8px; align-items: center; }
+.life .cat-nueva { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.life .cat-reglas li { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; gap: 8px; align-items: center; font-size: 12.5px; background: var(--tarjeta-2); border-radius: 10px; padding: 6px 8px; }
+.life .cat-reglas code { background: none; font-size: 11.5px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life .imp-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.life .imp-lista li { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 10px; align-items: center; background: var(--tarjeta-2); border-radius: 12px; padding: 9px 10px; }
+.life .imp-check { margin: 0; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.life .imp-check small { color: var(--texto-3); font-weight: 500; }
+.life .mov-resumen { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+.life .mov-resumen span { font-size: 12.5px; color: var(--texto-2); }
+.life .mov-todos { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+.life .hist-cuentas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.life .hist-cuentas button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--borde-2); background: var(--tarjeta-2); color: var(--texto-2); border-radius: 99px; padding: 5px 12px; font-size: 12.5px; font-weight: 700; }
+.life .hist-cuentas button[aria-pressed="true"] { border-color: var(--coral); color: var(--texto); background: color-mix(in srgb, var(--coral) 14%, transparent); }
+.life .hist-herramientas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.life .hl-cat { display: inline-flex; align-items: center; gap: 5px; }
+.life .hl-cat i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.life .hist-lista li.clic { cursor: pointer; }
+.life .hist-lista li.clic:hover { background: var(--tarjeta-2); }
+@media (max-width: 760px) { .life .imp-lista li { grid-template-columns: 1fr; } .life .cuenta-cab { grid-template-columns: 14px 1fr; } .life .cuenta-cab select { grid-column: 1 / -1; } }
+.life .color-libre::-webkit-color-swatch-wrapper { padding: 0; }
+.life .color-libre::-webkit-color-swatch { border: 2px solid var(--borde-2); border-radius: 50%; }
+.life .color-libre::-moz-color-swatch { border: 2px solid var(--borde-2); border-radius: 50%; }
+.life .cat-lista li > .color-libre, .life .cat-nueva > .color-libre { width: 30px; height: 30px; }

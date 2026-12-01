@@ -19,15 +19,15 @@ const BASE = [
   ["tareas", "Tareas", "tareas"],
   ["objetivos", "Objetivos", "objetivos"],
 ];
-const seccionesDe = (fin) => {
-  if (!fin) return BASE;
+const seccionesDe = (fin, conCuentas) => {
+  if (!fin) return conCuentas ? [...BASE.slice(0, 4), ["historico", "Histórico", "historico"], ...BASE.slice(4)] : BASE; // accounts shared with me, but no plan of my own
   const i = BASE.findIndex(([id]) => id === "dinero") + 1;
   return [...BASE.slice(0, i), ["historico", "Histórico", "historico"], ["plan", "Plan", "plan"], ["devoluciones", "Devoluciones", "devoluciones"], ...BASE.slice(i), ["colchon", "Colchón", "colchon"]];
 };
 
 const Lateral = ({ detalle, seccion }) => {
-  const { D, HOY, AHORA, estado, set, fin, CAL, calEstado, calError, setCalDlg, navidad } = useLife();
-  const SECCIONES = seccionesDe(fin);
+  const { D, HOY, AHORA, estado, set, fin, CAL, calEstado, calError, setCalDlg, navidad, cuentasApi } = useLife();
+  const SECCIONES = seccionesDe(fin, (cuentasApi.cuentas || []).length > 0);
   const navigate = useNavigate();
   const [activo, setActivo] = useState("hoy");
   const user = useOutletContext()?.session?.user;

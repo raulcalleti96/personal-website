@@ -5,6 +5,7 @@ import { colorVar, desdeIso, iso, masDias } from "./util.jsx";
 import { conLinea, valido, venceReal } from "./finance";
 import { enNavidad } from "./temporada";
 import { useDoc } from "./useDoc";
+import { useCuentas } from "./useCuentas";
 
 // Everything Empire_Life saves lives in this browser (localStorage), like the Panel de vida.
 const KEY = "empire_life:";
@@ -167,6 +168,9 @@ export const LifeProvider = ({ session, children }) => {
     userId,
     onError: () => avisar("No se pudieron guardar los objetivos en la nube: quedan en este navegador"),
   });
+
+  // Bank accounts (own and shared) with their movements
+  const cuentasApi = useCuentas({ userId, avisar });
 
   const guardarFin = useCallback(
     (doc) => {
@@ -367,7 +371,7 @@ export const LifeProvider = ({ session, children }) => {
 
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
-    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas,
+    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas, cuentasApi, userId,
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
     estado: { vence, gastos, nota, vistaCal, tema, fiesta },
     set: {

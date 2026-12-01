@@ -93,6 +93,9 @@ export const esInterno = (m, reglas) => coincide(INTERNOS_BASE, m.d) || coincide
 
 export const clasifica = (m, reglas) => {
   if (esInterno(m, reglas)) return { tipo: "Traspaso propio", ingreso: m.i > 0, interno: true };
+  // Money moved between MY OWN accounts (e.g. to the joint account): counts as a normal movement when
+  // looking at one account, and cancels out when several are shown together
+  if (coincide(compila(reglas?.entreCuentas), m.d)) return { tipo: m.i > 0 ? "Aportación recibida" : "Aportación a otra cuenta", ingreso: m.i > 0, interno: false, entreCuentas: true };
   if (m.i > 0) {
     let tipo = "Otros ingresos";
     if (coincide(compila(reglas?.nomina), m.d)) tipo = "Nómina";
@@ -114,6 +117,39 @@ export const clasifica = (m, reglas) => {
   else if (m.c === "Comercio") tipo = "Comercio";
   return { tipo, ingreso: false, interno: false };
 };
+
+// Every EUR account section of the statement: [{ titulo, movs }]
+export const extraerCuentas = (filas) => {
+  const ini = filas.findIndex((f) => f[0] === "Cuentas corrientes Estado de transacciones");
+  if (ini < 0) return null;
+  const out = [];
+  let actual = null;
+  let cols = null;
+  for (let i = ini + 1; i < filas.length; i++) {
+    const f = filas[i];
+    const solo = f[0] && !f.slice(1).some((c) => c);
+    if (solo && /Estado de transacciones|Transaction Statements/.test(f[0])) break; // next part of the statement
+    if (solo && f[0] !== "Extracto de transacción") {
+      actual = { titulo: f[0].trim(), movs: [] };
+      cols = null;
+      out.push(actual);
+      continue;
+    }
+    if (!actual) continue;
+    if (f[0] === "Fecha") {
+      const col = (n) => f.indexOf(n);
+      cols = { f: col("Fecha"), d: col("Descripción"), c: col("Categoría"), i: col("Entradas/salidas de dinero"), s: col("Saldo") };
+      continue;
+    }
+    if (!cols) continue;
+    const iso = fechaIso(f[cols.f] || "");
+    const v = iso ? importe(f[cols.i]) : null;
+    if (iso && v !== null) actual.movs.push({ f: iso, d: (f[cols.d] || "").trim(), c: (f[cols.c] || "").trim(), i: v, s: importe(f[cols.s]) });
+  }
+  return out.filter((c) => c.movs.length && /\(EUR\)\s*$/.test(c.titulo));
+};
+
+export const claveMov = (m) => `${m.f}|${m.d}|${m.i}|${m.s}`;
 
 const clave = (m) => `${m.f}|${m.d}|${m.i}|${m.s}`;
 
