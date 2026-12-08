@@ -6,7 +6,7 @@ import { extraerCuentas, parseCsv } from "./bankParse";
 import { compartir, quitarInvitacion, quitarMiembro, textoError } from "./cuentasApi";
 
 // A <dialog> that opens and closes with the `abierto` prop
-const Modal = ({ abierto, onClose, ancho = true, children }) => {
+export const Modal = ({ abierto, onClose, ancho = true, children }) => {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;

@@ -1,6 +1,7 @@
 import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
 import Reloj from "./Reloj";
+import { proximoCumple, sinTildes } from "./contactosUtil";
 import LifeSpotify from "./LifeSpotify";
 import foto from "../../assets/life/navidad-nueva-york.jpg";
 import { Ico, DIAS, MESES, cap, cuando, desdeIso, diasEntre, duracion, hm, iso, semanaIso } from "./util.jsx";
@@ -68,7 +69,7 @@ const LineaDelDia = ({ libre, deHoy }) => {
 };
 
 const Hero = () => {
-  const { D, HOY, AHORA, eventos, tiempo, venceItems, colorCal, tareas, CAL, calEstado } = useLife();
+  const { D, HOY, AHORA, eventos, tiempo, venceItems, colorCal, tareas, contactos, CAL, calEstado } = useLife();
   const cargandoAgenda = calEstado === "cargando" && CAL.fuente === "ninguno";
   const sinAgenda = calEstado === "ninguno";
   const h = AHORA.getHours();
@@ -108,6 +109,14 @@ const Hero = () => {
   }
   if (cumple) {
     lineas.push(<><Ico n="regalo" /><span>{cumple.titulo} <b>{cuando(diasEntre(HOY, cumple.ini), HOY)}</b>.</span></>);
+  }
+  // birthdays of the people in the contact book (skip one the calendar already announced)
+  const cumpleContacto = contactos.doc.contactos
+    .map((c) => ({ c, p: proximoCumple(c, HOY) }))
+    .filter((x) => x.p && x.p.dias <= 7 && !(cumple && sinTildes(cumple.titulo).includes(sinTildes(x.c.nombre.split(" ")[0]))))
+    .sort((a, b) => a.p.dias - b.p.dias)[0];
+  if (cumpleContacto) {
+    lineas.push(<><Ico n="regalo" /><span>Cumple de {cumpleContacto.c.nombre}{cumpleContacto.p.edad ? ` (${cumpleContacto.p.edad})` : ""} <b>{cuando(cumpleContacto.p.dias, HOY)}</b>.</span></>);
   }
 
   return (

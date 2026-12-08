@@ -17,6 +17,7 @@ const BASE = [
   ["dinero", "Dinero", "dinero"],
   ["habitos", "Hábitos", "habitos"],
   ["tareas", "Tareas", "tareas"],
+  ["contactos", "Contactos", "contactos"],
   ["objetivos", "Objetivos", "objetivos"],
 ];
 const seccionesDe = (fin, conCuentas) => {

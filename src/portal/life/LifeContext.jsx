@@ -169,6 +169,17 @@ export const LifeProvider = ({ session, children }) => {
     onError: () => avisar("No se pudieron guardar los objetivos en la nube: quedan en este navegador"),
   });
 
+  // Contacts: the user's own address book (starts empty), one private document
+  const VACIO_CONTACTOS = useMemo(() => ({ version: 1, contactos: [] }), []);
+  const contactos = useDoc({
+    tabla: "life_contacts",
+    local: "contactos2",
+    valido: (d) => Boolean(d) && Array.isArray(d.contactos),
+    vacio: VACIO_CONTACTOS,
+    userId,
+    onError: () => avisar("No se pudieron guardar los contactos en la nube: quedan en este navegador"),
+  });
+
   // Bank accounts (own and shared) with their movements
   const cuentasApi = useCuentas({ userId, avisar });
 
@@ -371,7 +382,7 @@ export const LifeProvider = ({ session, children }) => {
 
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
-    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas, cuentasApi, userId,
+    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas, contactos, cuentasApi, userId,
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
     estado: { vence, gastos, nota, vistaCal, tema, fiesta },
     set: {

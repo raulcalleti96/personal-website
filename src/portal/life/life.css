@@ -517,7 +517,7 @@
 .life .t-devoluciones { grid-column: span 5; }
 .life .t-colchon { grid-column: span 7; }
 .life .t-colchon ~ .t-datos { grid-column: span 5; }
-.life .t-colchon ~ .t-nota { grid-column: span 12; }
+.life .t-colchon ~ .t-nota { grid-column: span 6; }
 .life .t-colchon ~ .t-nota textarea { min-height: 90px; }
 .life .plan-lista { display: flex; flex-direction: column; gap: 14px; }
 .life .plan-lista li { padding: 10px 12px; border-radius: 15px; border: 1px solid transparent; }
@@ -561,7 +561,8 @@
   .life .t-plan, .life .t-colchon { grid-column: span 2; }
   .life .t-devoluciones { grid-column: span 2; }
   .life .t-colchon ~ .t-datos { grid-column: span 2; }
-  .life .t-colchon ~ .t-nota { grid-column: span 2; }
+  .life .t-colchon ~ .t-nota { grid-column: span 1; }
+  .life .t-contactos { grid-column: span 1; }
 }
 @media (max-width: 900px) {
   .life .colchon-cima, .life .dev-resumen { grid-template-columns: 1fr; }
@@ -804,3 +805,39 @@
 .life .color-libre::-webkit-color-swatch { border: 2px solid var(--borde-2); border-radius: 50%; }
 .life .color-libre::-moz-color-swatch { border: 2px solid var(--borde-2); border-radius: 50%; }
 .life .cat-lista li > .color-libre, .life .cat-nueva > .color-libre { width: 30px; height: 30px; }
+
+/* ── Contactos ───────────────────────────────────────────── */
+.life .t-contactos { grid-column: span 6; }
+.life .detalle .t-contactos { grid-column: span 12; }
+.life .ct-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13.5px; color: #06150e; flex: none; }
+.life .ct-acciones { display: inline-flex; gap: 6px; align-items: center; }
+.life .ct-acciones a { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--borde-2); background: var(--tarjeta); color: var(--texto-2); display: grid; place-items: center; text-decoration: none; font-weight: 800; font-size: 12px; }
+.life .ct-acciones a:hover { color: var(--texto); border-color: var(--texto-3); }
+.life .ct-acciones .ico { width: 15px; height: 15px; }
+.life .ct-wa { color: var(--verde) !important; }
+.life .ct-favoritos { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.life .ct-fav { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; color: var(--texto-2); }
+.life .ct-fav small { font-size: 11px; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life .ct-bloque { margin-top: 12px; }
+.life .ct-bloque .hist-h { display: flex; align-items: center; gap: 6px; }
+.life .ct-bloque .hist-h .ico { width: 14px; height: 14px; color: var(--coral); }
+.life .ct-mini li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 13px; background: var(--tarjeta-2); margin-bottom: 6px; cursor: pointer; font-size: 13.5px; }
+.life .ct-mini li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life .ct-mini small, .life .ct-nombre small { color: var(--texto-3); font-size: 11.5px; font-weight: 500; }
+.life .ct-mini b { font-size: 12px; color: var(--texto-2); }
+.life .ct-mini b.pronto { color: var(--ambar); }
+.life .ct-barra { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.life .ct-barra input[type="search"] { font: inherit; font-size: 14px; color: var(--texto); background: var(--tarjeta-2); border: 1px solid var(--borde-2); border-radius: 12px; padding: 10px 14px; outline: none; width: 100%; }
+.life .ct-barra input[type="search"]:focus { border-color: var(--coral); }
+.life .ct-seccion { margin-top: 14px; }
+.life .ct-lista li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 7px 8px; border-bottom: 1px solid var(--borde); cursor: pointer; border-radius: 12px; }
+.life .ct-lista li:hover { background: var(--tarjeta-2); }
+.life .ct-nombre { display: flex; flex-direction: column; min-width: 0; }
+.life .ct-nombre b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life .ct-nombre small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life .ct-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.life .ct-meta small { color: var(--texto-3); font-size: 11.5px; }
+.life .ct-meta small.tarde { color: var(--coral); font-weight: 700; }
+.life .ct-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.life .modal textarea { font: inherit; font-size: 14px; color: var(--texto); background: var(--tarjeta-2); border: 1px solid var(--borde-2); border-radius: 11px; padding: 10px 12px; outline: none; resize: vertical; }
+@media (max-width: 760px) { .life .ct-lista li { grid-template-columns: 38px minmax(0, 1fr) auto; } .life .ct-meta { display: none; } .life .ct-dos { grid-template-columns: 1fr; } }
