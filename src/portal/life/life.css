@@ -870,3 +870,5 @@
 .life .ct-paises li.vacio { grid-template-columns: 1fr; color: var(--texto-3); cursor: default; }
 .life .ct-pais { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .life .ct-dial { color: var(--texto-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.life .ct-meta { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.life .ct-meta .chip { display: inline-flex; align-items: center; gap: 6px; }

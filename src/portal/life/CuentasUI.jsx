@@ -21,7 +21,7 @@ export const Modal = ({ abierto, onClose, ancho = true, children }) => {
   );
 };
 
-const Colores = ({ valor, onCambia }) => (
+export const Colores = ({ valor, onCambia }) => (
   <div className="hab-colores">
     {PALETA.map((c) => (
       <button type="button" key={c} className={valor === c ? "sel" : ""} style={{ "--c": c }} onClick={() => onCambia(c)} aria-label={c} aria-pressed={valor === c} />

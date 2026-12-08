@@ -1,8 +1,9 @@
-// Empire_Life · share an account with another user, by e-mail.
+// Empire_Life · share an account or an address book with another user, by e-mail.
 // Only the account's OWNER can add or remove members. The caller's own login (JWT) proves who they
 // are; the service role is used only to look the invited user up and to write the membership.
 //
-// POST { accion: "anadir" | "quitar" | "quitarInvitacion", accountId: "<uuid>", email?: "...", userId?: "<uuid>" }
+// POST { recurso?: "cuenta" | "agenda", accion: "anadir" | "quitar" | "quitarInvitacion", accountId: "<uuid>" (the id of the
+// account or agenda), email?: "...", userId?: "<uuid>" }
 // "anadir" with an e-mail that has no user yet leaves a pending invitation (life_invites): it is claimed
 // when that person signs in with the same verified address.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -29,6 +30,12 @@ const cors = (origin: string | null) => ({
 const json = (body: unknown, status: number, origin: string | null) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json" } });
 
+// What can be shared and in which tables it lives
+const RECURSOS = {
+  cuenta: { tabla: "life_accounts", miembros: "life_account_members", invitaciones: "life_invites", col: "account_id" },
+  agenda: { tabla: "life_agendas", miembros: "life_agenda_members", invitaciones: "life_agenda_invites", col: "agenda_id" },
+} as const;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
@@ -40,17 +47,18 @@ Deno.serve(async (req) => {
   const { data: u } = await yo.auth.getUser();
   if (!u?.user) return json({ error: "No autorizado" }, 401, origin);
 
-  let cuerpo: { accion?: string; accountId?: string; email?: string; userId?: string };
+  let cuerpo: { recurso?: string; accion?: string; accountId?: string; email?: string; userId?: string };
   try {
     cuerpo = await req.json();
   } catch {
     return json({ error: "El cuerpo debe ser JSON" }, 400, origin);
   }
-  if (!cuerpo.accountId || !UUID.test(cuerpo.accountId)) return json({ error: "Cuenta no válida" }, 400, origin);
+  const rec = RECURSOS[(cuerpo.recurso === "agenda" ? "agenda" : "cuenta") as keyof typeof RECURSOS];
+  if (!cuerpo.accountId || !UUID.test(cuerpo.accountId)) return json({ error: "Identificador no válido" }, 400, origin);
 
   // Is the caller the owner? (read with the caller's own rights: RLS only shows accounts they belong to)
-  const { data: cuenta } = await yo.from("life_accounts").select("id, owner_id").eq("id", cuerpo.accountId).maybeSingle();
-  if (!cuenta || cuenta.owner_id !== u.user.id) return json({ error: "Solo quien creó la cuenta puede compartirla" }, 403, origin);
+  const { data: cuenta } = await yo.from(rec.tabla).select("id, owner_id").eq("id", cuerpo.accountId).maybeSingle();
+  if (!cuenta || cuenta.owner_id !== u.user.id) return json({ error: "Solo quien lo creó puede compartirlo" }, 403, origin);
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
@@ -60,29 +68,29 @@ Deno.serve(async (req) => {
     const { data: encontrado } = await admin.rpc("life_usuario_por_email", { p_email: email });
     const destino = Array.isArray(encontrado) ? encontrado[0] : null;
     if (!destino) {
-      const { error } = await admin.from("life_invites").upsert({ account_id: cuerpo.accountId, email, rol: "editor" }, { onConflict: "account_id,email" });
-      if (error) return json({ error: "No se pudo crear la invitación (¿está creada la tabla life_invites?)" }, 500, origin);
+      const { error } = await admin.from(rec.invitaciones).upsert({ [rec.col]: cuerpo.accountId, email, ...(rec === RECURSOS.cuenta ? { rol: "editor" } : {}) }, { onConflict: `${rec.col},email` });
+      if (error) return json({ error: "No se pudo crear la invitación (¿están creadas las tablas?)" }, 500, origin);
       return json({ ok: true, pendiente: true, email }, 200, origin);
     }
-    if (destino.id === u.user.id) return json({ error: "Ya eres miembro de esta cuenta" }, 400, origin);
+    if (destino.id === u.user.id) return json({ error: "Ya eres miembro" }, 400, origin);
     const { error } = await admin
-      .from("life_account_members")
-      .upsert({ account_id: cuerpo.accountId, user_id: destino.id, rol: "editor", email: destino.email }, { onConflict: "account_id,user_id" });
+      .from(rec.miembros)
+      .upsert({ [rec.col]: cuerpo.accountId, user_id: destino.id, rol: "editor", email: destino.email }, { onConflict: `${rec.col},user_id` });
     if (error) return json({ error: "No se pudo compartir" }, 500, origin);
     return json({ ok: true, email: destino.email }, 200, origin);
   }
 
   if (cuerpo.accion === "quitar") {
     if (!cuerpo.userId || !UUID.test(cuerpo.userId)) return json({ error: "Usuario no válido" }, 400, origin);
-    if (cuerpo.userId === cuenta.owner_id) return json({ error: "No se puede quitar a quien creó la cuenta" }, 400, origin);
-    const { error } = await admin.from("life_account_members").delete().eq("account_id", cuerpo.accountId).eq("user_id", cuerpo.userId);
+    if (cuerpo.userId === cuenta.owner_id) return json({ error: "No se puede quitar a quien lo creó" }, 400, origin);
+    const { error } = await admin.from(rec.miembros).delete().eq(rec.col, cuerpo.accountId).eq("user_id", cuerpo.userId);
     if (error) return json({ error: "No se pudo quitar" }, 500, origin);
     return json({ ok: true }, 200, origin);
   }
 
   if (cuerpo.accion === "quitarInvitacion") {
     const email = String(cuerpo.email ?? "").trim().toLowerCase();
-    const { error } = await admin.from("life_invites").delete().eq("account_id", cuerpo.accountId).eq("email", email);
+    const { error } = await admin.from(rec.invitaciones).delete().eq(rec.col, cuerpo.accountId).eq("email", email);
     if (error) return json({ error: "No se pudo quitar la invitación" }, 500, origin);
     return json({ ok: true }, 200, origin);
   }

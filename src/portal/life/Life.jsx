@@ -37,8 +37,8 @@ const DineroDetalle = () => {
 // /clients/life → the whole panel. With the real plan loaded the money cards show it,
 // otherwise the sample ones stay.
 const Life = () => {
-  const { fin, hab, goals, tareas, contactos } = useLife();
-  if (fin === undefined || !hab.listo || !goals.listo || !tareas.listo || !contactos.listo) return null;
+  const { fin, hab, goals, tareas, contactos, agendasApi } = useLife();
+  if (fin === undefined || !hab.listo || !goals.listo || !tareas.listo || !contactos.listo || agendasApi.agendas === undefined) return null;
   return (
     <>
       <Hero />

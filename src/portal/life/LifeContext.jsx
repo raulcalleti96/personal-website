@@ -6,6 +6,7 @@ import { conLinea, valido, venceReal } from "./finance";
 import { enNavidad } from "./temporada";
 import { useDoc } from "./useDoc";
 import { useCuentas } from "./useCuentas";
+import { useAgendas } from "./useAgendas";
 
 // Everything Empire_Life saves lives in this browser (localStorage), like the Panel de vida.
 const KEY = "empire_life:";
@@ -179,6 +180,9 @@ export const LifeProvider = ({ session, children }) => {
     userId,
     onError: () => avisar("No se pudieron guardar los contactos en la nube: quedan en este navegador"),
   });
+
+  // Address books (own and shared) with their contacts; `contactos` above is the old private document
+  const agendasApi = useAgendas({ userId, avisar, legado: contactos });
 
   // Bank accounts (own and shared) with their movements
   const cuentasApi = useCuentas({ userId, avisar });
@@ -382,7 +386,7 @@ export const LifeProvider = ({ session, children }) => {
 
   const value = {
     D, HOY, AHORA, eventos, tiempo, colorCal, navidad,
-    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas, contactos, cuentasApi, userId,
+    fin, editarFin, importarFin, venceItems, toggleVence, hab, goals, tareas, contactos, agendasApi, cuentasApi, userId,
     CAL, calEstado, calError, calDlg, setCalDlg, fuentes, guardarFuentes, recargarCal: cargarCal,
     estado: { vence, gastos, nota, vistaCal, tema, fiesta },
     set: {

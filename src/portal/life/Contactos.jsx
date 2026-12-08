@@ -7,6 +7,8 @@ import { PALETA } from "./categorias";
 import { Cabecera, Chip, Ico } from "./util.jsx";
 import { buscarDirecciones } from "./direccionesApi";
 import Telefono from "./Telefono";
+import { AgendasDialog } from "./AgendasUI";
+import { colorCuenta } from "./CuentasUI";
 import { coincideBusqueda, direccionVacia, enlaceMapa, enlaceWhatsapp, fusionaContactos, iniciales, normaliza, parseVcf, sinTildes, textoDireccion } from "./contactosUtil";
 
 const ETIQUETAS = ["Casa", "Trabajo", "Otra"];
@@ -105,10 +107,10 @@ const Direccion = ({ d, onCambia, onQuitar }) => {
 };
 
 // ── One contact: name, mobile and as many addresses as needed ────────────────────────────
-const ContactoDialog = ({ abierto, onClose, contacto }) => {
-  const { contactos, avisar } = useLife();
+const ContactoDialog = ({ abierto, onClose, contacto, agendas, agendaInicial, onGuarda, onBorra }) => {
+  const { avisar } = useLife();
   const nuevo = !contacto;
-  const [f, setF] = useState({ nombre: "", movil: "", direcciones: [] });
+  const [f, setF] = useState({ nombre: "", movil: "", direcciones: [], agendaId: "" });
   const [borrando, setBorrando] = useState(false);
   const [vistoPara, setVistoPara] = useState(null);
 
@@ -118,7 +120,7 @@ const ContactoDialog = ({ abierto, onClose, contacto }) => {
     setVistoPara(clave);
     if (abierto) {
       const n = contacto ? normaliza(contacto) : { nombre: "", movil: "", direcciones: [] };
-      setF({ nombre: n.nombre, movil: n.movil, direcciones: n.direcciones.length ? n.direcciones.map((d) => ({ ...d })) : [direccionVacia()] });
+      setF({ nombre: n.nombre, movil: n.movil, direcciones: n.direcciones.length ? n.direcciones.map((d) => ({ ...d })) : [direccionVacia()], agendaId: contacto?.agendaId || agendaInicial || agendas[0]?.id || "" });
       setBorrando(false);
     }
   }
@@ -129,19 +131,12 @@ const ContactoDialog = ({ abierto, onClose, contacto }) => {
     const nombre = f.nombre.trim();
     if (!nombre) return avisar("Pon al menos un nombre");
     const datos = { nombre, movil: f.movil.trim(), direcciones: f.direcciones.filter(hayDatos).map((d) => ({ ...d, calle: d.calle.trim(), extra: d.extra.trim(), cp: d.cp.trim(), ciudad: d.ciudad.trim(), provincia: d.provincia.trim(), pais: d.pais.trim() })) };
-    if (nuevo) {
-      contactos.editar((d) => ({ ...d, contactos: [...d.contactos, { id: "k" + Date.now().toString(36), creado: new Date().toISOString(), ...datos }] }));
-      avisar("Contacto guardado");
-    } else {
-      // rewritten without the fields of older versions of the book
-      contactos.editar((d) => ({ ...d, contactos: d.contactos.map((c) => (c.id === contacto.id ? { id: c.id, creado: c.creado, ...datos } : c)) }));
-    }
+    onGuarda(contacto, datos, f.agendaId);
     onClose();
   };
   const borra = () => {
     if (!borrando) return setBorrando(true);
-    contactos.editar((d) => ({ ...d, contactos: d.contactos.filter((c) => c.id !== contacto.id) }));
-    avisar("Contacto borrado");
+    onBorra(contacto);
     onClose();
   };
 
@@ -153,6 +148,13 @@ const ContactoDialog = ({ abierto, onClose, contacto }) => {
           <label>Nombre<input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} required maxLength={60} autoComplete="off" name="ct-nombre" /></label>
           <Telefono key={clave} valor={f.movil} onCambia={(v) => setF((x) => ({ ...x, movil: v }))} />
         </div>
+        {agendas.length > 1 && (
+          <label>Agenda
+            <select value={f.agendaId} onChange={(e) => setF({ ...f, agendaId: e.target.value })}>
+              {agendas.map((a) => <option key={a.id} value={a.id}>{a.nombre}{(a.miembros || []).length > 1 ? " (compartida)" : ""}</option>)}
+            </select>
+          </label>
+        )}
         <h4 className="ct-titulo">Direcciones postales</h4>
         {f.direcciones.map((d) => (
           <Direccion key={d.id} d={d} onCambia={(patch) => cambia(d.id, patch)} onQuitar={() => setF((x) => ({ ...x, direcciones: x.direcciones.filter((y) => y.id !== d.id) }))} />
@@ -169,23 +171,87 @@ const ContactoDialog = ({ abierto, onClose, contacto }) => {
   );
 };
 
-// What the card and the page share: the normalised list, the open dialog and the .vcf import
+// What the card and the page share: the list of contacts, the open dialog and the .vcf import.
+// With the agenda tables it reads and writes rows of the selected agendas (shared ones included);
+// without them (SQL not run yet) it keeps using the old private document.
 const useAgenda = () => {
-  const { contactos, avisar } = useLife();
-  const lista = useMemo(() => contactos.doc.contactos.map(normaliza), [contactos.doc.contactos]);
+  const { contactos, agendasApi, avisar } = useLife();
+  const { agendas, contactos: filas, cargarContactos, crearAgenda, anadirContactos, editarContacto, quitarContacto } = agendasApi;
+  const modo = Array.isArray(agendas);
+  const lista_agendas = modo ? agendas : [];
+  const ids = useMemo(() => lista_agendas.map((a) => a.id), [lista_agendas]);
+  const [selManual, setSelManual] = useState(null); // agenda ids shown; null = all
+  const sel = useMemo(() => (selManual ? selManual.filter((id) => ids.includes(id)) : ids), [selManual, ids]);
+  const todasSel = sel.length === ids.length;
+  const selClave = sel.join(",");
+  useEffect(() => {
+    if (sel.length) cargarContactos(sel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selClave, cargarContactos]);
+
+  const lista = useMemo(() => {
+    if (!modo) return contactos.doc.contactos.map(normaliza);
+    return sel.flatMap((id) => {
+      const ag = lista_agendas.find((a) => a.id === id);
+      return (filas[id] || []).map((r) => ({ ...normaliza({ id: r.id, nombre: r.nombre, movil: r.movil, direcciones: r.direcciones, creado: r.created_at }), agendaId: id, agendaNombre: ag?.nombre, agendaColor: ag?.color }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modo, contactos.doc.contactos, filas, selClave, lista_agendas]);
+
   const [dlg, setDlg] = useState(null); // "nuevo" | contact being edited
+  const [agendasDlg, setAgendasDlg] = useState(false);
   const fichero = useRef(null);
+
+  // the agenda a new contact goes to: the one on screen, else the first (created on the spot if none)
+  const agendaDestino = async () => {
+    if (sel.length === 1) return sel[0];
+    if (lista_agendas.length) return lista_agendas[0].id;
+    const a = await crearAgenda({ nombre: "Mis contactos", color: "coral" });
+    return a?.id || null;
+  };
+
+  const guarda = async (c, datos, agendaId) => {
+    if (!modo) {
+      if (c) contactos.editar((d) => ({ ...d, contactos: d.contactos.map((x) => (x.id === c.id ? { id: x.id, creado: x.creado, ...datos } : x)) }));
+      else contactos.editar((d) => ({ ...d, contactos: [...d.contactos, { id: "k" + Date.now().toString(36), creado: new Date().toISOString(), ...datos }] }));
+      return avisar(c ? "Contacto guardado" : "Contacto guardado");
+    }
+    if (c) {
+      await editarContacto(c.agendaId, c.id, { nombre: datos.nombre, movil: datos.movil, direcciones: datos.direcciones, agenda_id: agendaId || c.agendaId });
+      return avisar("Contacto guardado");
+    }
+    const destino = agendaId || (await agendaDestino());
+    if (!destino) return;
+    if (await anadirContactos(destino, [datos])) avisar("Contacto guardado");
+  };
+  const borra = async (c) => {
+    if (!modo) contactos.editar((d) => ({ ...d, contactos: d.contactos.filter((x) => x.id !== c.id) }));
+    else await quitarContacto(c.agendaId, c.id);
+    avisar("Contacto borrado");
+  };
   const importa = async (ev) => {
     const f = ev.target.files?.[0];
     ev.target.value = "";
     if (!f) return;
     const leidos = parseVcf(await f.text());
     if (!leidos.length) return avisar("No encuentro contactos en ese archivo: sube un .vcf exportado de tu agenda");
-    const anadidos = fusionaContactos(contactos.doc.contactos, leidos);
-    if (anadidos.length) contactos.editar((d) => ({ ...d, contactos: [...d.contactos, ...anadidos] }));
-    avisar(anadidos.length ? `Importados ${anadidos.length} contactos${leidos.length > anadidos.length ? ` (${leidos.length - anadidos.length} ya estaban)` : ""}` : "Esos contactos ya estaban en tu agenda");
+    if (!modo) {
+      const anadidos = fusionaContactos(contactos.doc.contactos, leidos);
+      if (anadidos.length) contactos.editar((d) => ({ ...d, contactos: [...d.contactos, ...anadidos] }));
+      return avisar(anadidos.length ? `Importados ${anadidos.length} contactos` : "Esos contactos ya estaban en tu agenda");
+    }
+    const destino = await agendaDestino();
+    if (!destino) return;
+    const yaEstan = (filas[destino] || []).map((r) => normaliza({ nombre: r.nombre, movil: r.movil }));
+    const anadidos = fusionaContactos(yaEstan, leidos);
+    if (!anadidos.length) return avisar("Esos contactos ya estaban en la agenda");
+    const hechos = await anadirContactos(destino, anadidos);
+    if (hechos) {
+      const nombre = lista_agendas.find((a) => a.id === destino)?.nombre || "tu agenda";
+      avisar(`Importados ${hechos.length} contactos en «${nombre}»${leidos.length > hechos.length ? ` (${leidos.length - hechos.length} ya estaban)` : ""}`);
+    }
   };
-  return { lista, dlg, setDlg, fichero, importa };
+  return { lista, agendas: lista_agendas, modo, sel, setSelManual, todasSel, agendaInicial: sel.length === 1 ? sel[0] : "", dlg, setDlg, agendasDlg, setAgendasDlg, fichero, importa, guarda, borra };
 };
 
 const BotonImportar = ({ fichero, importa }) => (
@@ -195,7 +261,7 @@ const BotonImportar = ({ fichero, importa }) => (
   </>
 );
 
-const Fila = ({ c, onAbrir }) => {
+const Fila = ({ c, onAbrir, varias = false }) => {
   const dir = c.direcciones.find(hayDatos);
   const mas = c.direcciones.filter(hayDatos).length - 1;
   return (
@@ -205,7 +271,10 @@ const Fila = ({ c, onAbrir }) => {
         <b>{c.nombre}</b>
         <small>{[c.movil, dir && textoDireccion(dir)].filter(Boolean).join(" · ") || "Sin móvil ni dirección"}</small>
       </span>
-      <span className="ct-meta">{mas > 0 && <span className="chip">+{mas} {mas === 1 ? "dirección" : "direcciones"}</span>}</span>
+      <span className="ct-meta">
+        {varias && c.agendaNombre && <span className="chip"><i className="cuenta-punto" style={{ background: colorCuenta(c.agendaColor) }} />{c.agendaNombre}</span>}
+        {mas > 0 && <span className="chip">+{mas} {mas === 1 ? "dirección" : "direcciones"}</span>}
+      </span>
       <Acciones c={c} />
     </li>
   );
@@ -213,7 +282,8 @@ const Fila = ({ c, onAbrir }) => {
 
 // ── Dashboard card: a quick lookup ───────────────────────────────────────────────────────
 export const ContactosCard = () => {
-  const { lista, dlg, setDlg, fichero, importa } = useAgenda();
+  const ag = useAgenda();
+  const { lista, dlg, setDlg, fichero, importa } = ag;
   const [q, setQ] = useState("");
   const recientes = useMemo(() => [...lista].sort((a, b) => String(b.creado || "").localeCompare(String(a.creado || ""))).slice(0, 4), [lista]);
   const resultados = q.trim() ? lista.filter((c) => coincideBusqueda(c, q)).slice(0, 5) : recientes;
@@ -244,14 +314,15 @@ export const ContactosCard = () => {
           <p className="nota-pie">{conDireccion} con dirección postal · <Link to="/clients/life/contactos" className="t-enlace"><b>Abrir la agenda completa</b></Link></p>
         </>
       )}
-      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} />
+      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} agendas={ag.agendas} agendaInicial={ag.agendaInicial} onGuarda={ag.guarda} onBorra={ag.borra} />
     </Tarjeta>
   );
 };
 
 // ── Full page: search and the alphabetical list ──────────────────────────────────────────
 export const Contactos = () => {
-  const { lista, dlg, setDlg, fichero, importa } = useAgenda();
+  const ag = useAgenda();
+  const { lista, dlg, setDlg, fichero, importa } = ag;
   const [q, setQ] = useState("");
   const visibles = useMemo(() => lista.filter((c) => coincideBusqueda(c, q)).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" })), [lista, q]);
   const letras = {};
@@ -269,6 +340,27 @@ export const Contactos = () => {
           <button className="boton boton-fuerte" onClick={() => setDlg("nuevo")}><Ico n="mas" />Contacto</button>
         </div>
       </Cabecera>
+      {ag.modo && (
+        <div className="hist-cuentas" aria-label="Agenda">
+          {ag.agendas.length > 0 && (
+            <>
+              <button aria-pressed={ag.todasSel} onClick={() => ag.setSelManual(null)}>Todas las agendas</button>
+              {ag.agendas.map((a) => (
+                <button
+                  key={a.id}
+                  aria-pressed={!ag.todasSel && ag.sel.includes(a.id)}
+                  onClick={() => ag.setSelManual(ag.todasSel ? [a.id] : ag.sel.includes(a.id) ? (ag.sel.length > 1 ? ag.sel.filter((x) => x !== a.id) : ag.sel) : [...ag.sel, a.id])}
+                >
+                  <i className="cuenta-punto" style={{ background: colorCuenta(a.color) }} />
+                  {a.nombre}{(a.miembros || []).length > 1 ? " · compartida" : ""}
+                </button>
+              ))}
+            </>
+          )}
+          <button onClick={() => ag.setAgendasDlg(true)}><Ico n="mas" />{ag.agendas.length ? "Agendas y compartir" : "Crear agenda"}</button>
+        </div>
+      )}
+      {!ag.modo && <p className="nota-pie" style={{ marginTop: 0 }}>Para tener varias agendas y compartirlas con otra persona, ejecuta <b>life_agendas.sql</b> en Supabase. Mientras tanto la agenda es solo tuya.</p>}
       {lista.length === 0 ? (
         <div className="hab-vacio">
           <Ico n="contactos" />
@@ -283,13 +375,14 @@ export const Contactos = () => {
             Object.keys(letras).sort().map((l) => (
               <section key={l} className="ct-seccion">
                 <h3 className="hist-h">{l}</h3>
-                <ul className="ct-lista">{letras[l].map((c) => <Fila key={c.id} c={c} onAbrir={setDlg} />)}</ul>
+                <ul className="ct-lista">{letras[l].map((c) => <Fila key={c.id} c={c} onAbrir={setDlg} varias={ag.agendas.length > 1} />)}</ul>
               </section>
             ))
           )}
         </>
       )}
-      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} />
+      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} agendas={ag.agendas} agendaInicial={ag.agendaInicial} onGuarda={ag.guarda} onBorra={ag.borra} />
+      <AgendasDialog abierto={ag.agendasDlg} onClose={() => ag.setAgendasDlg(false)} />
     </Tarjeta>
   );
 };
