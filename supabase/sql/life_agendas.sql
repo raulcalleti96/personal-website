@@ -69,7 +69,8 @@ alter table public.life_agenda_members enable row level security;
 alter table public.life_agenda_invites enable row level security;
 alter table public.life_contactos enable row level security;
 
-create policy "members: select" on public.life_agendas for select to authenticated using (public.life_agenda_es_miembro(id));
+-- The owner can read their row at once: INSERT ... RETURNING runs before the trigger adds them as a member
+create policy "members: select" on public.life_agendas for select to authenticated using (owner_id = auth.uid() or public.life_agenda_es_miembro(id));
 create policy "owner: insert" on public.life_agendas for insert to authenticated with check (owner_id = auth.uid());
 create policy "members: update" on public.life_agendas for update to authenticated using (public.life_agenda_es_miembro(id)) with check (public.life_agenda_es_miembro(id));
 create policy "owner: delete" on public.life_agendas for delete to authenticated using (owner_id = auth.uid());

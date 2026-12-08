@@ -119,12 +119,13 @@ export const useAgendas = ({ userId, avisar, legado }) => {
   // One-time move of the old private document into a first agenda
   const migrado = useRef(false);
   useEffect(() => {
-    if (migrado.current || !Array.isArray(agendas) || agendas.length > 0 || !legado?.listo) return;
+    if (migrado.current || !Array.isArray(agendas) || !legado?.listo) return;
     const viejos = legado.doc.contactos;
     if (!viejos.length) return;
     migrado.current = true;
     (async () => {
-      const a = await crearAgenda({ nombre: "Mis contactos", color: "coral" });
+      // Into the first agenda of mine if there is one, else into a new one
+      const a = agendas.find((x) => x.owner_id === userId) || (await crearAgenda({ nombre: "Mis contactos", color: "coral" }));
       if (!a) return;
       const nuevos = await anadirContactos(
         a.id,
@@ -132,10 +133,10 @@ export const useAgendas = ({ userId, avisar, legado }) => {
       );
       if (nuevos) {
         legado.editar((d) => ({ ...d, contactos: [] }));
-        avisar(`Tus ${nuevos.length} contactos pasan a una agenda que ya puedes compartir`);
+        avisar(`Tus ${nuevos.length} contactos pasan a la agenda «${a.nombre}»`);
       }
     })();
-  }, [agendas, legado, crearAgenda, anadirContactos, avisar]);
+  }, [agendas, userId, legado, crearAgenda, anadirContactos, avisar]);
 
   return { agendas, contactos, recargar, cargarContactos, crearAgenda, actualizarAgenda, borrarAgenda, anadirContactos, editarContacto, quitarContacto };
 };
