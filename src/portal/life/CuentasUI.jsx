@@ -15,7 +15,7 @@ export const Modal = ({ abierto, onClose, ancho = true, children }) => {
     if (!abierto && d.open) d.close();
   }, [abierto]);
   return (
-    <dialog ref={ref} className={`modal ${ancho ? "ancho" : ""}`} onClose={onClose}>
+    <dialog ref={ref} className={`modal ${ancho === "xl" ? "xl" : ancho ? "ancho" : ""}`} onClose={onClose}>
       {abierto && children}
     </dialog>
   );

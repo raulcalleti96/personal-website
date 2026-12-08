@@ -1,42 +1,113 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLife } from "./LifeContext";
 import { Tarjeta } from "./Tarjeta";
 import { Modal } from "./CuentasUI";
 import { PALETA } from "./categorias";
-import { Cabecera, Chip, Ico, cuando, desdeIso, diasEntre, iso } from "./util.jsx";
-import { coincideBusqueda, enlaceWhatsapp, fusionaContactos, iniciales, parseVcf, proximoCumple, sinTildes, textoCumple } from "./contactosUtil";
+import { Cabecera, Chip, Ico } from "./util.jsx";
+import { buscarDirecciones } from "./direccionesApi";
+import { coincideBusqueda, direccionVacia, enlaceMapa, enlaceWhatsapp, fusionaContactos, iniciales, normaliza, parseVcf, sinTildes, textoDireccion } from "./contactosUtil";
 
-const GRUPOS_BASE = ["Familia", "Amigos", "Pareja", "Trabajo", "Otros"];
-const FRECUENCIAS = [[0, "Sin recordatorio"], [7, "Cada semana"], [14, "Cada 2 semanas"], [30, "Cada mes"], [60, "Cada 2 meses"], [90, "Cada 3 meses"]];
+const ETIQUETAS = ["Casa", "Trabajo", "Otra"];
+const hayDatos = (d) => [d.calle, d.cp, d.ciudad, d.provincia, d.pais].some((x) => x && x.trim());
 
-// Colour of a person: from their group (or their name when they have none), stable between visits
-const colorDe = (c) => {
-  const k = sinTildes(c.grupo || c.nombre);
+// A stable colour per person, from their name
+const colorDe = (nombre) => {
+  const k = sinTildes(nombre);
   let h = 0;
   for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
   return PALETA[h % PALETA.length];
 };
-
-const Avatar = ({ c }) => <span className="ct-avatar" style={{ background: colorDe(c) }}>{iniciales(c.nombre)}</span>;
+const Avatar = ({ c }) => <span className="ct-avatar" style={{ background: colorDe(c.nombre) }}>{iniciales(c.nombre)}</span>;
 
 const Acciones = ({ c }) => {
-  const wa = enlaceWhatsapp(c.telefono);
+  const wa = enlaceWhatsapp(c.movil);
+  const dir = c.direcciones.find(hayDatos);
   return (
     <span className="ct-acciones" onClick={(e) => e.stopPropagation()}>
-      {c.telefono && <a href={`tel:${c.telefono.replace(/\s/g, "")}`} title={`Llamar a ${c.nombre}`} aria-label={`Llamar a ${c.nombre}`}><Ico n="telefono" /></a>}
+      {c.movil && <a href={`tel:${c.movil.replace(/\s/g, "")}`} title={`Llamar a ${c.nombre}`} aria-label={`Llamar a ${c.nombre}`}><Ico n="telefono" /></a>}
       {wa && <a href={wa} target="_blank" rel="noreferrer" title="WhatsApp" aria-label={`WhatsApp a ${c.nombre}`} className="ct-wa">W</a>}
-      {c.email && <a href={`mailto:${c.email}`} title={`Escribir a ${c.nombre}`} aria-label={`Escribir a ${c.nombre}`}><Ico n="correo" /></a>}
+      {dir && <a href={enlaceMapa(dir)} target="_blank" rel="noreferrer" title="Ver en el mapa" aria-label={`Ver la dirección de ${c.nombre} en el mapa`}><Ico n="casa" /></a>}
     </span>
   );
 };
 
-// ── One contact: create, edit, mark "talked today", delete ───────────────────────────────
-const ContactoDialog = ({ abierto, onClose, contacto, grupos }) => {
-  const { contactos, HOY, avisar } = useLife();
+// ── One postal address. Typing the street offers suggestions that fill in the rest ───────
+const Direccion = ({ d, onCambia, onQuitar }) => {
+  const [sug, setSug] = useState([]);
+  const [estado, setEstado] = useState(""); // "" | "buscando" | "sin" | "error"
+  const timer = useRef();
+  const ctl = useRef();
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    ctl.current?.abort();
+  }, []);
+
+  const escribe = (e) => {
+    const v = e.target.value;
+    onCambia({ calle: v });
+    clearTimeout(timer.current);
+    ctl.current?.abort();
+    if (v.trim().length < 5) {
+      setSug([]);
+      setEstado("");
+      return;
+    }
+    setEstado("buscando");
+    timer.current = setTimeout(async () => {
+      ctl.current = new AbortController();
+      try {
+        const r = await buscarDirecciones(v, ctl.current.signal);
+        setSug(r);
+        setEstado(r.length ? "" : "sin");
+      } catch (err) {
+        if (err.name !== "AbortError") setEstado("error");
+      }
+    }, 900);
+  };
+  const elige = (s) => {
+    onCambia({ calle: s.calle, cp: s.cp, ciudad: s.ciudad, provincia: s.provincia, pais: s.pais });
+    setSug([]);
+    setEstado("");
+  };
+
+  return (
+    <div className="ct-direccion">
+      <div className="ct-dir-cab">
+        <select value={d.etiqueta} onChange={(e) => onCambia({ etiqueta: e.target.value })} aria-label="Tipo de dirección">
+          {ETIQUETAS.map((t) => <option key={t}>{t}</option>)}
+        </select>
+        <button type="button" className="tarea-borrar" style={{ opacity: 1 }} onClick={onQuitar} aria-label="Quitar esta dirección" title="Quitar esta dirección">×</button>
+      </div>
+      <div className="ct-calle">
+        <label>Calle y número
+          <input value={d.calle} onChange={escribe} onBlur={() => setTimeout(() => setSug([]), 150)} placeholder="Empieza a escribir: Calle Mayor 1, Zamora…" autoComplete="off" />
+        </label>
+        {sug.length > 0 && (
+          <ul className="ct-sug" role="listbox">
+            {sug.map((s) => (
+              <li key={s.id} role="option" onMouseDown={(e) => { e.preventDefault(); elige(s); }}>{s.etiqueta}</li>
+            ))}
+          </ul>
+        )}
+        {estado && <small className="ct-estado">{estado === "buscando" ? "Buscando sugerencias…" : estado === "sin" ? "Sin sugerencias: rellena los campos a mano." : "No se pudo buscar ahora: rellena los campos a mano."}</small>}
+      </div>
+      <label>Piso, puerta, otros datos<input value={d.extra} onChange={(e) => onCambia({ extra: e.target.value })} placeholder="2ºB, escalera izquierda…" autoComplete="off" /></label>
+      <div className="ct-cuatro">
+        <label>Código postal<input value={d.cp} onChange={(e) => onCambia({ cp: e.target.value })} inputMode="numeric" maxLength={10} autoComplete="off" /></label>
+        <label>Ciudad<input value={d.ciudad} onChange={(e) => onCambia({ ciudad: e.target.value })} autoComplete="off" /></label>
+        <label>Provincia<input value={d.provincia} onChange={(e) => onCambia({ provincia: e.target.value })} autoComplete="off" /></label>
+        <label>País<input value={d.pais} onChange={(e) => onCambia({ pais: e.target.value })} autoComplete="off" /></label>
+      </div>
+    </div>
+  );
+};
+
+// ── One contact: name, mobile and as many addresses as needed ────────────────────────────
+const ContactoDialog = ({ abierto, onClose, contacto }) => {
+  const { contactos, avisar } = useLife();
   const nuevo = !contacto;
-  const vacio = { nombre: "", telefono: "", email: "", empresa: "", cumple: "", grupo: "", notas: "", favorito: false, cada: 0 };
-  const [f, setF] = useState(vacio);
+  const [f, setF] = useState({ nombre: "", movil: "", direcciones: [] });
   const [borrando, setBorrando] = useState(false);
   const [vistoPara, setVistoPara] = useState(null);
 
@@ -45,28 +116,25 @@ const ContactoDialog = ({ abierto, onClose, contacto, grupos }) => {
   if (clave !== vistoPara) {
     setVistoPara(clave);
     if (abierto) {
-      setF(contacto ? { ...vacio, ...contacto, cada: contacto.cada || 0 } : vacio);
+      const n = contacto ? normaliza(contacto) : { nombre: "", movil: "", direcciones: [] };
+      setF({ nombre: n.nombre, movil: n.movil, direcciones: n.direcciones.length ? n.direcciones.map((d) => ({ ...d })) : [direccionVacia()] });
       setBorrando(false);
     }
   }
-  const campo = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const cambia = (id, patch) => setF((x) => ({ ...x, direcciones: x.direcciones.map((d) => (d.id === id ? { ...d, ...patch } : d)) }));
 
   const guarda = (ev) => {
     ev.preventDefault();
     const nombre = f.nombre.trim();
     if (!nombre) return avisar("Pon al menos un nombre");
-    const datos = { nombre, telefono: f.telefono.trim(), email: f.email.trim(), empresa: f.empresa.trim(), cumple: f.cumple, grupo: f.grupo.trim(), notas: f.notas.trim(), favorito: Boolean(f.favorito), cada: Number(f.cada) || null };
+    const datos = { nombre, movil: f.movil.trim(), direcciones: f.direcciones.filter(hayDatos).map((d) => ({ ...d, calle: d.calle.trim(), extra: d.extra.trim(), cp: d.cp.trim(), ciudad: d.ciudad.trim(), provincia: d.provincia.trim(), pais: d.pais.trim() })) };
     if (nuevo) {
-      contactos.editar((d) => ({ ...d, contactos: [...d.contactos, { id: "k" + Date.now().toString(36), ultima: null, creado: new Date().toISOString(), ...datos }] }));
+      contactos.editar((d) => ({ ...d, contactos: [...d.contactos, { id: "k" + Date.now().toString(36), creado: new Date().toISOString(), ...datos }] }));
       avisar("Contacto guardado");
     } else {
-      contactos.editar((d) => ({ ...d, contactos: d.contactos.map((c) => (c.id === contacto.id ? { ...c, ...datos } : c)) }));
+      // rewritten without the fields of older versions of the book
+      contactos.editar((d) => ({ ...d, contactos: d.contactos.map((c) => (c.id === contacto.id ? { id: c.id, creado: c.creado, ...datos } : c)) }));
     }
-    onClose();
-  };
-  const hablado = () => {
-    contactos.editar((d) => ({ ...d, contactos: d.contactos.map((c) => (c.id === contacto.id ? { ...c, ultima: iso(HOY) } : c)) }));
-    avisar(`Apuntado: has hablado hoy con ${contacto.nombre}`);
     onClose();
   };
   const borra = () => {
@@ -77,33 +145,19 @@ const ContactoDialog = ({ abierto, onClose, contacto, grupos }) => {
   };
 
   return (
-    <Modal abierto={abierto} onClose={onClose} ancho={false}>
+    <Modal abierto={abierto} onClose={onClose} ancho="xl">
       <form method="dialog" onSubmit={guarda}>
         <h3>{nuevo ? "Nuevo contacto" : "Contacto"}</h3>
-        <label>Nombre<input value={f.nombre} onChange={campo("nombre")} required maxLength={60} autoComplete="off" /></label>
         <div className="ct-dos">
-          <label>Teléfono<input value={f.telefono} onChange={campo("telefono")} inputMode="tel" maxLength={25} placeholder="600 000 000" autoComplete="off" /></label>
-          <label>Correo<input type="email" value={f.email} onChange={campo("email")} maxLength={80} autoComplete="off" /></label>
+          <label>Nombre<input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} required maxLength={60} autoComplete="off" name="ct-nombre" /></label>
+          <label>Móvil<input value={f.movil} onChange={(e) => setF({ ...f, movil: e.target.value })} inputMode="tel" maxLength={25} placeholder="600 000 000" autoComplete="off" /></label>
         </div>
-        <label>Empresa o trabajo<input value={f.empresa} onChange={campo("empresa")} maxLength={60} autoComplete="off" /></label>
-        <div className="ct-dos">
-          <label>Cumpleaños<input type="date" value={/^\d{4}-/.test(f.cumple) ? f.cumple : ""} onChange={campo("cumple")} /></label>
-          <label>Grupo
-            <input value={f.grupo} onChange={campo("grupo")} list="ct-grupos" maxLength={24} placeholder="Familia, Amigos…" autoComplete="off" />
-            <datalist id="ct-grupos">{grupos.map((g) => <option key={g} value={g} />)}</datalist>
-          </label>
-        </div>
-        <label>Quiero hablar con esta persona
-          <select value={f.cada} onChange={campo("cada")}>{FRECUENCIAS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-        </label>
-        <label>Notas<textarea value={f.notas} onChange={campo("notas")} rows={3} maxLength={500} /></label>
-        <label className="mov-todos"><input type="checkbox" checked={f.favorito} onChange={campo("favorito")} /> Favorito</label>
-        {!nuevo && (
-          <p className="nota-pie" style={{ margin: "0 0 12px" }}>
-            {contacto.ultima ? <>Última vez que hablasteis: <b>{cuando(diasEntre(HOY, desdeIso(contacto.ultima)), HOY)}</b>. </> : "Aún no has apuntado cuándo hablasteis. "}
-            <button type="button" className="enlace" onClick={hablado}>Hoy he hablado con {contacto.nombre.split(" ")[0]}</button>
-          </p>
-        )}
+        <h4 className="ct-titulo">Direcciones postales</h4>
+        {f.direcciones.map((d) => (
+          <Direccion key={d.id} d={d} onCambia={(patch) => cambia(d.id, patch)} onQuitar={() => setF((x) => ({ ...x, direcciones: x.direcciones.filter((y) => y.id !== d.id) }))} />
+        ))}
+        <button type="button" className="boton boton-suave" onClick={() => setF((x) => ({ ...x, direcciones: [...x.direcciones, direccionVacia()] }))}><Ico n="mas" />Añadir otra dirección</button>
+        <p className="nota-pie" style={{ marginBottom: 6 }}>Las sugerencias de dirección vienen de OpenStreetMap: solo se envía lo que escribes en «Calle y número».</p>
         <div className="modal-botones">
           {!nuevo && <button type="button" className="boton boton-suave" onClick={borra} style={{ color: "var(--rojo)" }}>{borrando ? "¿Seguro? Borrar" : "Borrar"}</button>}
           <button type="button" className="boton boton-suave" onClick={onClose}>Cancelar</button>
@@ -114,43 +168,55 @@ const ContactoDialog = ({ abierto, onClose, contacto, grupos }) => {
   );
 };
 
-// Everything the two views share: the list, the groups, the dialogs and the import
+// What the card and the page share: the normalised list, the open dialog and the .vcf import
 const useAgenda = () => {
-  const { contactos, HOY, avisar } = useLife();
-  const lista = contactos.doc.contactos;
+  const { contactos, avisar } = useLife();
+  const lista = useMemo(() => contactos.doc.contactos.map(normaliza), [contactos.doc.contactos]);
   const [dlg, setDlg] = useState(null); // "nuevo" | contact being edited
   const fichero = useRef(null);
-  const grupos = useMemo(() => [...new Set([...GRUPOS_BASE, ...lista.map((c) => c.grupo).filter(Boolean)])], [lista]);
   const importa = async (ev) => {
     const f = ev.target.files?.[0];
     ev.target.value = "";
     if (!f) return;
     const leidos = parseVcf(await f.text());
     if (!leidos.length) return avisar("No encuentro contactos en ese archivo: sube un .vcf exportado de tu agenda");
-    const anadidos = fusionaContactos(lista, leidos);
+    const anadidos = fusionaContactos(contactos.doc.contactos, leidos);
     if (anadidos.length) contactos.editar((d) => ({ ...d, contactos: [...d.contactos, ...anadidos] }));
     avisar(anadidos.length ? `Importados ${anadidos.length} contactos${leidos.length > anadidos.length ? ` (${leidos.length - anadidos.length} ya estaban)` : ""}` : "Esos contactos ya estaban en tu agenda");
   };
-  return { lista, HOY, dlg, setDlg, fichero, grupos, importa };
+  return { lista, dlg, setDlg, fichero, importa };
 };
 
-const BotonesImportar = ({ fichero, importa }) => (
+const BotonImportar = ({ fichero, importa }) => (
   <>
     <input ref={fichero} type="file" accept=".vcf,text/vcard,text/x-vcard" hidden onChange={importa} />
     <button className="boton boton-suave" onClick={() => fichero.current?.click()}><Ico n="mas" />Importar (.vcf)</button>
   </>
 );
 
-// ── Dashboard card: who to talk to, upcoming birthdays, a way in ──────────────────────────
+const Fila = ({ c, onAbrir }) => {
+  const dir = c.direcciones.find(hayDatos);
+  const mas = c.direcciones.filter(hayDatos).length - 1;
+  return (
+    <li onClick={() => onAbrir(c)}>
+      <Avatar c={c} />
+      <span className="ct-nombre">
+        <b>{c.nombre}</b>
+        <small>{[c.movil, dir && textoDireccion(dir)].filter(Boolean).join(" · ") || "Sin móvil ni dirección"}</small>
+      </span>
+      <span className="ct-meta">{mas > 0 && <span className="chip">+{mas} {mas === 1 ? "dirección" : "direcciones"}</span>}</span>
+      <Acciones c={c} />
+    </li>
+  );
+};
+
+// ── Dashboard card: a quick lookup ───────────────────────────────────────────────────────
 export const ContactosCard = () => {
-  const { lista, HOY, dlg, setDlg, fichero, grupos, importa } = useAgenda();
-  const cumples = lista.map((c) => ({ c, p: proximoCumple(c, HOY) })).filter((x) => x.p && x.p.dias <= 30).sort((a, b) => a.p.dias - b.p.dias).slice(0, 4);
-  const tocan = lista
-    .filter((c) => c.cada && (!c.ultima || diasEntre(desdeIso(c.ultima), HOY) > c.cada))
-    .map((c) => ({ c, tarde: c.ultima ? diasEntre(desdeIso(c.ultima), HOY) - c.cada : 999 }))
-    .sort((a, b) => b.tarde - a.tarde)
-    .slice(0, 4);
-  const favoritos = lista.filter((c) => c.favorito).slice(0, 8);
+  const { lista, dlg, setDlg, fichero, importa } = useAgenda();
+  const [q, setQ] = useState("");
+  const recientes = useMemo(() => [...lista].sort((a, b) => String(b.creado || "").localeCompare(String(a.creado || ""))).slice(0, 4), [lista]);
+  const resultados = q.trim() ? lista.filter((c) => coincideBusqueda(c, q)).slice(0, 5) : recientes;
+  const conDireccion = lista.filter((c) => c.direcciones.some(hayDatos)).length;
 
   return (
     <Tarjeta id="contactos" className="t-contactos">
@@ -161,63 +227,32 @@ export const ContactosCard = () => {
       {lista.length === 0 ? (
         <div className="hab-vacio">
           <Ico n="contactos" />
-          <p><b>Tu agenda está vacía.</b> Añade a alguien, o importa tus contactos del iPhone o de Google (un archivo .vcf) y los tendrás aquí con su cumpleaños y cuándo hablasteis por última vez.</p>
+          <p><b>Tu agenda está vacía.</b> Guarda el móvil y las direcciones postales de la gente que te importa. Puedes añadir a mano o importar un archivo .vcf de tu iPhone o de Google.</p>
           <div className="modal-botones" style={{ justifyContent: "center", marginTop: 0 }}>
-            <BotonesImportar fichero={fichero} importa={importa} />
+            <BotonImportar fichero={fichero} importa={importa} />
           </div>
         </div>
       ) : (
         <>
-          {favoritos.length > 0 && (
-            <div className="ct-favoritos">
-              {favoritos.map((c) => <button key={c.id} className="ct-fav" onClick={() => setDlg(c)} title={c.nombre}><Avatar c={c} /><small>{c.nombre.split(" ")[0]}</small></button>)}
-            </div>
+          <input className="ct-buscar" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar un nombre, móvil o dirección…" aria-label="Buscar contactos" autoComplete="off" />
+          {resultados.length ? (
+            <ul className="ct-lista ct-compacta">{resultados.map((c) => <Fila key={c.id} c={c} onAbrir={setDlg} />)}</ul>
+          ) : (
+            <p className="tarea-vacio">Nadie coincide con esa búsqueda.</p>
           )}
-          {cumples.length > 0 && (
-            <div className="ct-bloque">
-              <h3 className="hist-h"><Ico n="regalo" /> Próximos cumpleaños</h3>
-              <ul className="ct-mini">
-                {cumples.map(({ c, p }) => (
-                  <li key={c.id} onClick={() => setDlg(c)}>
-                    <Avatar c={c} /><span>{c.nombre}{p.edad ? <small> · {p.edad} años</small> : null}</span>
-                    <b className={p.dias <= 1 ? "pronto" : ""}>{p.dias === 0 ? "hoy" : p.dias === 1 ? "mañana" : `en ${p.dias} días`}</b>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {tocan.length > 0 && (
-            <div className="ct-bloque">
-              <h3 className="hist-h"><Ico n="telefono" /> Toca hablar con…</h3>
-              <ul className="ct-mini">
-                {tocan.map(({ c }) => (
-                  <li key={c.id} onClick={() => setDlg(c)}>
-                    <Avatar c={c} /><span>{c.nombre}<small> · {c.ultima ? cuando(diasEntre(desdeIso(c.ultima), HOY), HOY) : "sin apuntar"}</small></span>
-                    <Acciones c={c} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {!cumples.length && !tocan.length && !favoritos.length && <p className="tarea-vacio">Sin cumpleaños cerca ni recordatorios pendientes. Todo al día.</p>}
-          <p className="nota-pie"><Link to="/clients/life/contactos" className="t-enlace"><b>Abrir la agenda completa</b></Link></p>
+          <p className="nota-pie">{conDireccion} con dirección postal · <Link to="/clients/life/contactos" className="t-enlace"><b>Abrir la agenda completa</b></Link></p>
         </>
       )}
-      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} grupos={grupos} />
+      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} />
     </Tarjeta>
   );
 };
 
-// ── Full page: search, groups, alphabetical list ─────────────────────────────────────────
+// ── Full page: search and the alphabetical list ──────────────────────────────────────────
 export const Contactos = () => {
-  const { lista, HOY, dlg, setDlg, fichero, grupos, importa } = useAgenda();
+  const { lista, dlg, setDlg, fichero, importa } = useAgenda();
   const [q, setQ] = useState("");
-  const [grupo, setGrupo] = useState("");
-  const visibles = useMemo(
-    () => lista.filter((c) => (!grupo || c.grupo === grupo) && coincideBusqueda(c, q)).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" })),
-    [lista, q, grupo],
-  );
-  const conGrupo = grupos.filter((g) => lista.some((c) => c.grupo === g));
+  const visibles = useMemo(() => lista.filter((c) => coincideBusqueda(c, q)).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" })), [lista, q]);
   const letras = {};
   visibles.forEach((c) => {
     const l = sinTildes(c.nombre).charAt(0).toUpperCase();
@@ -229,7 +264,7 @@ export const Contactos = () => {
       <Cabecera icono="contactos" titulo="Contactos">
         {lista.length > 0 && <Chip>{visibles.length === lista.length ? lista.length : `${visibles.length} de ${lista.length}`}</Chip>}
         <div className="t-acciones">
-          <BotonesImportar fichero={fichero} importa={importa} />
+          <BotonImportar fichero={fichero} importa={importa} />
           <button className="boton boton-fuerte" onClick={() => setDlg("nuevo")}><Ico n="mas" />Contacto</button>
         </div>
       </Cabecera>
@@ -240,47 +275,20 @@ export const Contactos = () => {
         </div>
       ) : (
         <>
-          <div className="ct-barra">
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, teléfono, empresa o notas…" aria-label="Buscar contactos" autoComplete="off" />
-            {conGrupo.length > 0 && (
-              <div className="hist-meses-sel" style={{ margin: 0 }} role="tablist" aria-label="Grupo">
-                <button role="tab" aria-selected={!grupo} onClick={() => setGrupo("")}>Todos</button>
-                {conGrupo.map((g) => <button key={g} role="tab" aria-selected={grupo === g} onClick={() => setGrupo(grupo === g ? "" : g)}>{g}</button>)}
-              </div>
-            )}
-          </div>
+          <input className="ct-buscar" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, móvil o cualquier parte de una dirección…" aria-label="Buscar contactos" autoComplete="off" />
           {visibles.length === 0 ? (
             <p className="tarea-vacio">Nadie coincide con esa búsqueda.</p>
           ) : (
             Object.keys(letras).sort().map((l) => (
               <section key={l} className="ct-seccion">
                 <h3 className="hist-h">{l}</h3>
-                <ul className="ct-lista">
-                  {letras[l].map((c) => {
-                    const p = proximoCumple(c, HOY);
-                    const tarde = c.cada && c.ultima && diasEntre(desdeIso(c.ultima), HOY) > c.cada;
-                    return (
-                      <li key={c.id} onClick={() => setDlg(c)}>
-                        <Avatar c={c} />
-                        <span className="ct-nombre">
-                          <b>{c.favorito ? "★ " : ""}{c.nombre}</b>
-                          <small>{[c.empresa, c.grupo].filter(Boolean).join(" · ") || c.telefono || c.email}</small>
-                        </span>
-                        <span className="ct-meta">
-                          {p && p.dias <= 30 && <span className="chip chip-aviso" title={textoCumple(c.cumple)}>🎂 {p.dias === 0 ? "hoy" : p.dias === 1 ? "mañana" : `en ${p.dias} d`}</span>}
-                          {c.ultima && <small className={tarde ? "tarde" : ""}>{cuando(diasEntre(desdeIso(c.ultima), HOY), HOY)}</small>}
-                        </span>
-                        <Acciones c={c} />
-                      </li>
-                    );
-                  })}
-                </ul>
+                <ul className="ct-lista">{letras[l].map((c) => <Fila key={c.id} c={c} onAbrir={setDlg} />)}</ul>
               </section>
             ))
           )}
         </>
       )}
-      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} grupos={grupos} />
+      <ContactoDialog abierto={Boolean(dlg)} onClose={() => setDlg(null)} contacto={dlg && dlg !== "nuevo" ? dlg : null} />
     </Tarjeta>
   );
 };
