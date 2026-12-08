@@ -850,3 +850,23 @@
 }
 .life .ct-cuatro > label, .life .ct-dos > label, .life .ct-direccion > label, .life .ct-calle { min-width: 0; }
 .life .ct-cuatro input, .life .ct-dos input, .life .ct-direccion input { width: 100%; min-width: 0; }
+
+/* ── Teléfono con prefijo por país ───────────────────────── */
+.life .ct-tel { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; margin-bottom: 12px; }
+.life .ct-tel-etiqueta { font-size: 12.5px; font-weight: 700; color: var(--texto-2); }
+.life .ct-tel-caja { display: flex; min-width: 0; }
+.life .ct-prefijo { display: inline-flex; align-items: center; gap: 6px; flex: none; font: inherit; font-size: 15px; color: var(--texto); background: var(--tarjeta-2); border: 1px solid var(--borde-2); border-right: 0; border-radius: 11px 0 0 11px; padding: 0 10px; cursor: pointer; }
+.life .ct-prefijo:hover { border-color: var(--texto-3); }
+.life .ct-bandera { font-size: 18px; line-height: 1; }
+.life .ct-flecha { font-size: 10px; color: var(--texto-3); }
+.life .ct-tel-caja input { flex: 1; min-width: 0; border-radius: 0 11px 11px 0 !important; }
+.life .ct-paises { position: absolute; z-index: 6; top: calc(100% - 8px); left: 0; width: min(340px, 100%); min-width: 280px; background: var(--tarjeta-3); border: 1px solid var(--borde-2); border-radius: 14px; box-shadow: 0 18px 34px -12px rgba(0, 0, 0, .65); padding: 8px; }
+.life .ct-paises input[type="search"] { width: 100%; font: inherit; font-size: 13.5px; color: var(--texto); background: var(--tarjeta); border: 1px solid var(--borde-2); border-radius: 10px; padding: 8px 10px; outline: none; margin-bottom: 6px; }
+.life .ct-paises input[type="search"]:focus { border-color: var(--coral); }
+.life .ct-paises ul { max-height: 240px; overflow-y: auto; }
+.life .ct-paises li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.life .ct-paises li[aria-selected="true"] { background: var(--tarjeta-2); }
+.life .ct-paises li.actual .ct-pais { color: var(--coral); font-weight: 700; }
+.life .ct-paises li.vacio { grid-template-columns: 1fr; color: var(--texto-3); cursor: default; }
+.life .ct-pais { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life .ct-dial { color: var(--texto-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }

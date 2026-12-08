@@ -6,6 +6,7 @@ import { Modal } from "./CuentasUI";
 import { PALETA } from "./categorias";
 import { Cabecera, Chip, Ico } from "./util.jsx";
 import { buscarDirecciones } from "./direccionesApi";
+import Telefono from "./Telefono";
 import { coincideBusqueda, direccionVacia, enlaceMapa, enlaceWhatsapp, fusionaContactos, iniciales, normaliza, parseVcf, sinTildes, textoDireccion } from "./contactosUtil";
 
 const ETIQUETAS = ["Casa", "Trabajo", "Otra"];
@@ -150,7 +151,7 @@ const ContactoDialog = ({ abierto, onClose, contacto }) => {
         <h3>{nuevo ? "Nuevo contacto" : "Contacto"}</h3>
         <div className="ct-dos">
           <label>Nombre<input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} required maxLength={60} autoComplete="off" name="ct-nombre" /></label>
-          <label>Móvil<input value={f.movil} onChange={(e) => setF({ ...f, movil: e.target.value })} inputMode="tel" maxLength={25} placeholder="600 000 000" autoComplete="off" /></label>
+          <Telefono key={clave} valor={f.movil} onCambia={(v) => setF((x) => ({ ...x, movil: v }))} />
         </div>
         <h4 className="ct-titulo">Direcciones postales</h4>
         {f.direcciones.map((d) => (
