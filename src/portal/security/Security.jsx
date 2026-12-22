@@ -51,11 +51,7 @@ const Ficha = ({ s, revisando, onRevisar, onFecha }) => {
           <input type="date" value={s.dominio_caduca || ""} onChange={(e) => onFecha(s, e.target.value || null)} />
         </label>
       )}
-      {s.dominio === "raulnextech.com" ? (
-        <Actividad />
-      ) : (
-        <p className="sec-card sec-mudo">Accesos, IPs, formularios y base de datos: todavía sin conectar.</p>
-      )}
+      <Actividad key={s.id} sitio={s.dominio} />
     </>
   );
 };

@@ -7,6 +7,7 @@ const TIPOS = {
   entrar_email: "Intentó entrar con correo",
   fallo_email: "Contraseña incorrecta",
   contacto: "Envió el formulario",
+  formulario: "Envió un formulario",
   contacto_bot: "Bot en el formulario",
   contacto_rechazado: "Formulario rechazado",
 };
@@ -45,18 +46,18 @@ const Tabla = ({ titulo, cabeceras, filas, vacio = "Nada todavía." }) => (
   </section>
 );
 
-const Actividad = () => {
+const Actividad = ({ sitio }) => {
   const [d, setD] = useState(undefined); // undefined loading, null not set up
   const cargar = useCallback(async () => {
-    const { data, error } = await actividad();
+    const { data, error } = await actividad(sitio);
     setD(error ? null : data);
-  }, []);
+  }, [sitio]);
   useEffect(() => {
     cargar();
   }, [cargar]);
 
   if (d === undefined) return <p className="sec-mudo">Cargando actividad…</p>;
-  if (d === null) return <p className="sec-card">No se puede leer la actividad: ejecuta <code>supabase/sql/security_activity.sql</code> en Supabase.</p>;
+  if (d === null) return <p className="sec-card">No se puede leer la actividad: ejecuta <code>supabase/sql/security_multisite.sql</code> en Supabase.</p>;
 
   const r = d.resumen;
   const cifras = [
@@ -83,6 +84,7 @@ const Actividad = () => {
       </div>
       <Tabla
         titulo="Últimos movimientos"
+        vacio="Sin registros. Esta web todavía no envía su actividad, o no ha tenido visitas."
         cabeceras={["Cuándo", "Qué", "Página", "IP", "País", "Aparato", "Viene de"]}
         filas={d.eventos.map((e) => ({
           id: e.id,
@@ -94,6 +96,8 @@ const Actividad = () => {
         <Tabla titulo="IP más activas (7 días)" cabeceras={["IP", "País", "Veces", "Última"]} filas={d.ips.map((x) => ({ id: x.ip, celdas: [x.ip, x.pais || "—", x.n, fecha(x.ultima)] }))} />
         <Tabla titulo="Páginas más vistas (7 días)" cabeceras={["Página", "Visitas"]} filas={d.rutas.map((x) => ({ id: x.ruta, celdas: [x.ruta, x.n] }))} />
       </div>
+      {d.base && (
+        <>
       <Tabla
         titulo="Sesiones abiertas en tu portal"
         cabeceras={["Usuario", "IP", "Aparato", "Inicio"]}
@@ -110,6 +114,8 @@ const Actividad = () => {
           <p className="sec-mudo">{d.base.mensajes30d} mensajes del formulario en 30 días.</p>
         </section>
       </div>
+        </>
+      )}
     </>
   );
 };
