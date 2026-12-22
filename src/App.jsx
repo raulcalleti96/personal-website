@@ -1,6 +1,7 @@
 //import { useState, useEffect } from "react";
-import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
+import { anota } from "./lib/beacon";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ParallaxProvider } from "react-scroll-parallax";
 import { I18nextProvider } from "react-i18next";
 import i18n from "./i18n"; // Importar la configuración de idiomas
@@ -24,6 +25,15 @@ const EmpireTest = lazy(() => import("./portal/pages/EmpireTest"));
 const LifeLayout = lazy(() => import("./portal/life/LifeLayout"));
 const Life = lazy(() => import("./portal/life/Life"));
 const LifeDetalle = lazy(() => import("./portal/life/Life").then((m) => ({ default: m.LifeDetalle })));
+
+// One line in the security log for each page visited
+function Registro() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    anota("visita", pathname);
+  }, [pathname]);
+  return null;
+}
 
 function MainPage() {
   return (
@@ -96,6 +106,7 @@ function App() {
     <I18nextProvider i18n={i18n}>
       <ParallaxProvider>
         <div className="App min-h-screen text-luxury-white">
+          <Registro />
           <Routes>
             <Route
               path="/"

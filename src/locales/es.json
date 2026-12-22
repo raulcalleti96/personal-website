@@ -783,5 +783,8 @@
     "message": "Uso Google Analytics (cookies) para entender cómo se usa la web y mejorarla. Solo se activa si lo aceptas.",
     "accept": "Aceptar",
     "decline": "Rechazar"
+  },
+  "privacy": {
+    "security": "Por seguridad se registran la IP, el navegador y las páginas visitadas, y se borran a los 30 días."
   }
 }

@@ -1,5 +1,7 @@
 import { supabase } from "../../supabaseClient";
 
+export const actividad = () => supabase.rpc("security_actividad");
+
 export const esAdmin = async () => {
   const { data, error } = await supabase.rpc("es_security_admin");
   return !error && data === true;

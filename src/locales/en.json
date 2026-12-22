@@ -783,5 +783,8 @@
     "message": "I use Google Analytics (cookies) to understand how the site is used and improve it. It only turns on if you accept.",
     "accept": "Accept",
     "decline": "Decline"
+  },
+  "privacy": {
+    "security": "For security, IP address, browser and pages visited are logged, and deleted after 30 days."
   }
 }

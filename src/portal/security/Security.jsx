@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { CHECKS, pendientes, puntua, tono } from "./consejos";
 import * as api from "./securityApi";
+import Actividad from "./Actividad";
 import "./security.css";
 
 const VIEJA = 12 * 3600 * 1000;
@@ -50,7 +51,11 @@ const Ficha = ({ s, revisando, onRevisar, onFecha }) => {
           <input type="date" value={s.dominio_caduca || ""} onChange={(e) => onFecha(s, e.target.value || null)} />
         </label>
       )}
-      <p className="sec-card sec-mudo">Accesos, IPs, formularios y base de datos: todavía sin conectar.</p>
+      {s.dominio === "raulnextech.com" ? (
+        <Actividad />
+      ) : (
+        <p className="sec-card sec-mudo">Accesos, IPs, formularios y base de datos: todavía sin conectar.</p>
+      )}
     </>
   );
 };

@@ -43,3 +43,12 @@
 .sec-nuevo input { flex: 1 1 180px; }
 .sec-error { color: #ff6b6b; margin: 0; }
 @media (max-width: 640px) { .sec-resumen, .sec-rejilla { grid-template-columns: minmax(0, 1fr); } }
+.sec-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.sec-cifras b { display: block; font-size: 28px; line-height: 1.2; }
+.sec-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.sec-tabla { overflow: auto; max-height: 420px; }
+.sec table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 13px; }
+.sec th { text-align: left; color: #8b9bab; font-weight: 500; }
+.sec th, .sec td { padding: 5px 10px 5px 0; border-bottom: 1px solid #1e2a36; }
+.sec td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .sec-dos { grid-template-columns: minmax(0, 1fr); } }

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FiGlobe } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
 import { supabase } from "../supabaseClient";
+import { anota } from "../lib/beacon";
 import empireVideo from "../assets/Empire.mp4";
 import { useEmpireIdentity } from "../portal/lib/empireIdentity";
 
@@ -56,6 +57,7 @@ const Empire = () => {
   const handleGoogleLogin = async () => {
     setError("");
     setLoading(true);
+    anota("entrar_google");
     const { error: signInError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/clients/select` },
@@ -70,8 +72,10 @@ const Empire = () => {
     e.preventDefault();
     setError("");
     setLoading(true);
+    anota("entrar_email");
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (signInError) {
+      if (signInError.status === 400) anota("fallo_email");
       setError(signInError.status === 400 ? t("empire.form.invalid") : signInError.message);
       setLoading(false);
     }

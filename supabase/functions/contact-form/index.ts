@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { registra } from "../_shared/registro.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -54,6 +55,7 @@ Deno.serve(async (req) => {
 
   // Honeypot: real users never fill this hidden field. Pretend success to bots.
   if (typeof payload.website === "string" && payload.website.trim() !== "") {
+    await registra(supabase, req, "contacto_bot", "/contacto");
     return json({ ok: true }, 200, origin);
   }
 
@@ -73,7 +75,10 @@ Deno.serve(async (req) => {
     .from("contact_messages")
     .select("id", { count: "exact", head: true })
     .gte("created_at", since);
-  if ((count ?? 0) >= 5) return json({ error: "Too many messages, try again later" }, 429, origin);
+  if ((count ?? 0) >= 5) {
+    await registra(supabase, req, "contacto_rechazado", "/contacto");
+    return json({ error: "Too many messages, try again later" }, 429, origin);
+  }
 
   const { data: row, error: insertError } = await supabase
     .from("contact_messages")
@@ -84,6 +89,8 @@ Deno.serve(async (req) => {
     console.error("contact_messages insert failed", insertError);
     return json({ error: "Could not save message" }, 500, origin);
   }
+
+  await registra(supabase, req, "contacto", "/contacto");
 
   // The message is already stored; a failed email must not lose it.
   if (RESEND_API_KEY && CONTACT_TO_EMAIL) {
