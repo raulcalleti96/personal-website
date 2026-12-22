@@ -1,14 +1,21 @@
+import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FiActivity, FiClock, FiRadio, FiBookOpen, FiLogOut } from "react-icons/fi";
+import { FiActivity, FiClock, FiRadio, FiBookOpen, FiShield, FiLogOut } from "react-icons/fi";
 import { supabase } from "../../supabaseClient";
 import { isRadioOnly, canSeeTest } from "../lib/access";
+import { esAdmin } from "../security/securityApi";
 import empireVideo from "../../assets/Empire.mp4";
 
 const AppSelect = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { session } = useOutletContext();
+
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    esAdmin().then(setAdmin);
+  }, []);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -44,10 +51,17 @@ const AppSelect = () => {
       title: t("portal.select.test.title"),
       description: t("portal.select.test.description"),
     },
+    {
+      key: "security",
+      to: "/clients/security",
+      icon: FiShield,
+      title: t("portal.select.security.title"),
+      description: t("portal.select.security.description"),
+    },
   ];
   const apps = isRadioOnly(session)
     ? allApps.filter((app) => app.key === "radio")
-    : allApps.filter((app) => app.key !== "test" || canSeeTest(session));
+    : allApps.filter((app) => (app.key !== "test" || canSeeTest(session)) && (app.key !== "security" || admin));
 
   return (
     <section className="relative min-h-screen w-full overflow-hidden flex items-center justify-center">
@@ -78,7 +92,7 @@ const AppSelect = () => {
         </h1>
 
         <div className={`grid gap-6 ${
-          apps.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : apps.length > 1 ? "sm:grid-cols-3" : "max-w-sm mx-auto"
+          apps.length > 4 ? "sm:grid-cols-2 lg:grid-cols-3" : apps.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : apps.length > 1 ? "sm:grid-cols-3" : "max-w-sm mx-auto"
         }`}>
           {apps.map((app) => (
             <button

@@ -19,6 +19,7 @@ import Radio from "./radio/Radio";
 import ProtectedRoute from "./portal/ProtectedRoute";
 import AppSelect from "./portal/pages/AppSelect";
 import Focus from "./portal/pages/Focus";
+const Security = lazy(() => import("./portal/security/Security"));
 const EmpireTest = lazy(() => import("./portal/pages/EmpireTest"));
 const LifeLayout = lazy(() => import("./portal/life/LifeLayout"));
 const Life = lazy(() => import("./portal/life/Life"));
@@ -115,6 +116,7 @@ function App() {
               <Route path="/clients/select" element={<AppSelect />} />
               <Route path="/clients/focus" element={<Focus />} />
               <Route path="/clients/radio" element={<Radio />} />
+              <Route path="/clients/security" element={<Suspense fallback={null}><Security /></Suspense>} />
               <Route
                 path="/clients/test"
                 element={

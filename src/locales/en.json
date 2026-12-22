@@ -584,6 +584,10 @@
     "select": {
       "greeting": "Welcome back, {{name}}",
       "title": "Which space do you want to open?",
+      "security": {
+        "title": "Empire_Security",
+        "description": "Your websites and your clients': certificates, domains, e-mail and headers, with what needs fixing."
+      },
       "management": {
         "title": "Empire_Life",
         "description": "Agenda, money, habits, health, goals and the people who matter: your day and how you are doing at everything, on one page."
