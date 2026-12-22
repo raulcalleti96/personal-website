@@ -23,16 +23,28 @@ const dns = async (name: string, type: string): Promise<string[] | null> => {
   }
 };
 
+// The icon the page declares (first <link rel="…icon…">), else /favicon.ico
+export const icono = (html: string, url: string) => {
+  const link = html.match(/<link\b[^>]*rel=["'][^"']*icon[^"']*["'][^>]*>/i)?.[0];
+  const href = link?.match(/\bhref=["']([^"']+)["']/i)?.[1];
+  try {
+    const u = new URL(href ?? "/favicon.ico", url);
+    return u.protocol === "https:" ? u.href : "";
+  } catch {
+    return "";
+  }
+};
+
 // Follows redirects by hand so that every hop is a public host name over HTTPS
 const visita = async (host: string) => {
   let url = `https://${host}/`;
   for (let i = 0; i < 5; i++) {
     const r = await pide(url);
-    await r.body?.cancel();
     const loc = r.headers.get("location");
-    if (r.status < 300 || r.status >= 400 || !loc) return r;
+    if (r.status < 300 || r.status >= 400 || !loc) return { r, url };
     const next = new URL(loc, url);
-    if (next.protocol !== "https:" || next.port || !hostValido(next.hostname)) return r;
+    if (next.protocol !== "https:" || next.port || !hostValido(next.hostname)) return { r, url };
+    await r.body?.cancel();
     url = next.href;
   }
   throw new Error("Demasiadas redirecciones");
@@ -110,25 +122,27 @@ const correo = async (dominio: string): Promise<Check[]> => {
   ];
 };
 
-export const revisa = async (host: string, manual: string | null = null): Promise<Check[]> => {
-  if (!hostValido(host)) return [{ id: "disponible", estado: "mal", valor: "Dominio no válido" }];
+export const revisa = async (host: string, manual: string | null = null): Promise<{ checks: Check[]; icono: string }> => {
+  if (!hostValido(host)) return { checks: [{ id: "disponible", estado: "mal", valor: "Dominio no válido" }], icono: "" };
   const base = host.replace(/^www\./, "");
   const principal = base.split(".").length === 2;
   const deDominio = principal ? Promise.all([caducidad(base, manual), correo(base)]).then(([c, m]) => [c, ...m]) : Promise.resolve([] as Check[]);
 
   const ips = await dns(host, "A");
-  if (ips && !ips.length) return [{ id: "disponible", estado: "mal", valor: "El nombre no existe en DNS" }, ...(await deDominio)];
+  if (ips && !ips.length) return { checks: [{ id: "disponible", estado: "mal", valor: "El nombre no existe en DNS" }, ...(await deDominio)], icono: "" };
+  let favicon = "";
 
   const web: Check[] = [];
   try {
     const t = Date.now();
-    const r = await visita(host);
+    const { r, url } = await visita(host);
     const ms = Date.now() - t;
+    favicon = icono((await r.text().catch(() => "")).slice(0, 200000), url);
     web.push({ id: "disponible", estado: r.status < 400 ? "ok" : "mal", valor: `${r.status} · ${ms} ms` });
     web.push(await certificado(host), await redirigeHttp(host), ...cabeceras(r.headers));
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     web.push({ id: "disponible", estado: "mal", valor: /certificate|tls|ssl/i.test(msg) ? "Certificado no válido" : "No responde" });
   }
-  return [...web, ...(await deDominio)];
+  return { checks: [...web, ...(await deDominio)], icono: favicon };
 };

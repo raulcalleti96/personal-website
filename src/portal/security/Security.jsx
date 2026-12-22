@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { CHECKS, pendientes, puntua, tono } from "./consejos";
 import * as api from "./securityApi";
 import "./security.css";
@@ -9,6 +9,52 @@ const fecha = (iso) => new Date(iso).toLocaleString("es-ES", { day: "numeric", m
 
 const Punto = ({ estado }) => <span className={`sec-punto ${estado}`} aria-hidden="true" />;
 
+// The site's own icon; its initial if it cannot be loaded
+const Icono = ({ s }) => {
+  const [roto, setRoto] = useState("");
+  const src = s.ultimo?.icono || `https://${s.dominio}/favicon.ico`;
+  if (roto === src) return <span className="sec-icono" aria-hidden="true">{s.dominio[0].toUpperCase()}</span>;
+  return <img className="sec-icono" src={src} alt="" referrerPolicy="no-referrer" onError={() => setRoto(src)} />;
+};
+
+// Everything about one site
+const Ficha = ({ s, revisando, onRevisar, onFecha }) => {
+  const checks = s.ultimo?.checks || [];
+  const nota = puntua(checks);
+  return (
+    <>
+      <Link to="/clients/security">← Todos los sitios</Link>
+      <div className="sec-card sec-fila">
+        <Icono s={s} />
+        <div className="sec-nombre sec-crece">
+          <a href={`https://${s.dominio}`} target="_blank" rel="noreferrer">{s.dominio}</a>
+          <small>{s.cliente || "Sin cliente"}{s.revisado ? ` · revisado ${fecha(s.revisado)}` : ""}</small>
+        </div>
+        <b className={`sec-nota ${tono(nota)}`}>{nota ?? "—"}</b>
+        <button type="button" onClick={() => onRevisar(s.id)} disabled={revisando}>{revisando ? "Revisando…" : "Revisar"}</button>
+      </div>
+      <div className="sec-rejilla">
+        {checks.map((c) => (
+          <article key={c.id} className="sec-card">
+            <h2><Punto estado={c.estado} />{CHECKS[c.id]?.nombre ?? c.id}</h2>
+            <div className={c.estado}>{c.valor}</div>
+            <p className="sec-mudo">{CHECKS[c.id]?.riesgo}</p>
+            {c.estado !== "ok" && <p><strong>Cómo arreglarlo:</strong> {CHECKS[c.id]?.arreglo}</p>}
+          </article>
+        ))}
+        {!checks.length && <p className="sec-mudo">{revisando ? "Revisando…" : "Sin revisar todavía"}</p>}
+      </div>
+      {(checks.some((c) => c.id === "dominio" && c.estado === "sindatos") || s.dominio_caduca) && (
+        <label className="sec-card sec-fecha">
+          El dominio caduca el
+          <input type="date" value={s.dominio_caduca || ""} onChange={(e) => onFecha(s, e.target.value || null)} />
+        </label>
+      )}
+      <p className="sec-card sec-mudo">Accesos, IPs, formularios y base de datos: todavía sin conectar.</p>
+    </>
+  );
+};
+
 const Sitio = ({ s, revisando, onRevisar, onBorrar, onFecha }) => {
   const [seguro, setSeguro] = useState(false);
   const checks = s.ultimo?.checks || [];
@@ -17,8 +63,9 @@ const Sitio = ({ s, revisando, onRevisar, onBorrar, onFecha }) => {
   return (
     <article className="sec-card">
       <header className="sec-fila">
-        <div className="sec-nombre">
-          <a href={`https://${s.dominio}`} target="_blank" rel="noreferrer">{s.dominio}</a>
+        <Icono s={s} />
+        <div className="sec-nombre sec-crece">
+          <Link to={`/clients/security/${s.id}`}>{s.dominio}</Link>
           <small>{s.cliente || "Sin cliente"}{s.revisado ? ` · ${fecha(s.revisado)}` : ""}</small>
         </div>
         <b className={`sec-nota ${tono(nota)}`}>{nota ?? "—"}</b>
@@ -49,6 +96,7 @@ const Sitio = ({ s, revisando, onRevisar, onBorrar, onFecha }) => {
 };
 
 const Panel = () => {
+  const { id } = useParams();
   const [sites, setSites] = useState(undefined); // undefined loading, null no tables
   const [revisando, setRevisando] = useState(false);
   const [error, setError] = useState("");
@@ -104,6 +152,17 @@ const Panel = () => {
 
   if (sites === undefined) return <p className="sec-mudo">Cargando…</p>;
   if (sites === null) return <p className="sec-card">Faltan las tablas: ejecuta <code>supabase/sql/security.sql</code> en Supabase.</p>;
+
+  const elegido = id && sites.find((s) => s.id === id);
+  if (id && !elegido) return <Navigate to="/clients/security" replace />;
+  if (elegido) {
+    return (
+      <>
+        {error && <p className="sec-error" role="alert">{error}</p>}
+        <Ficha s={elegido} revisando={revisando} onRevisar={revisar} onFecha={ponerFecha} />
+      </>
+    );
+  }
 
   const todos = sites.flatMap((s) => s.ultimo?.checks || []);
   const global = puntua(todos);

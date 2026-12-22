@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
 
   const hechos = await Promise.all(
     sites.map(async (s) => {
-      const fila = { ultimo: { checks: await revisa(s.dominio, s.dominio_caduca) }, revisado: new Date().toISOString() };
+      const fila = { ultimo: await revisa(s.dominio, s.dominio_caduca), revisado: new Date().toISOString() };
       const { error: e } = await yo.from("security_sites").update(fila).eq("id", s.id);
       return { id: s.id, ...fila, guardado: !e };
     }),

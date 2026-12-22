@@ -116,7 +116,7 @@ function App() {
               <Route path="/clients/select" element={<AppSelect />} />
               <Route path="/clients/focus" element={<Focus />} />
               <Route path="/clients/radio" element={<Radio />} />
-              <Route path="/clients/security" element={<Suspense fallback={null}><Security /></Suspense>} />
+              <Route path="/clients/security/:id?" element={<Suspense fallback={null}><Security /></Suspense>} />
               <Route
                 path="/clients/test"
                 element={

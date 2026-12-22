@@ -34,6 +34,9 @@
 .sec-nombre { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .sec-nombre a { font-weight: 600; }
 .sec-nota { font-size: 24px; }
+.sec-icono { width: 32px; height: 32px; flex: none; object-fit: contain; border-radius: 6px; background: #e6edf3; color: #0b1016; display: grid; place-items: center; font-weight: 700; }
+.sec-crece { flex: 1; }
+.sec p.sec-card { margin: 0; }
 .sec .sec-quitar { border-color: transparent; color: #8b9bab; }
 .sec-fecha { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; color: #8b9bab; }
 .sec-nuevo { display: flex; gap: 8px; flex-wrap: wrap; }
