@@ -52,3 +52,16 @@
 .sec th, .sec td { padding: 5px 10px 5px 0; border-bottom: 1px solid #1e2a36; }
 .sec td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .sec-dos { grid-template-columns: minmax(0, 1fr); } }
+.sec-ficha { flex-wrap: wrap; }
+.sec-recuento { display: flex; gap: 12px; font-size: 13px; }
+.sec-fallo.mal { border-color: #5c2b31; }
+.sec-fallo.aviso { border-color: #55431c; }
+.sec .sec-fallo { color: #e6edf3; }
+.sec .sec-fallo h2 .sec-punto, .sec .sec-fallo.mal > div { color: #ff6b6b; }
+.sec .sec-fallo.aviso h2 .sec-punto, .sec .sec-fallo.aviso > div { color: #f0b429; }
+.sec-fallo p { margin: 8px 0 0; }
+.sec-rejilla .sec-bien li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 7px 0; border-bottom: 1px solid #1e2a36; }
+.sec-rejilla .sec-bien li:last-child { border-bottom: 0; }
+.sec-bien small { grid-column: 1 / -1; padding-left: 16px; }
+.sec-bien .sec-valor { max-width: 170px; }
+.sec-ficha .sec-nombre { min-width: 190px; }

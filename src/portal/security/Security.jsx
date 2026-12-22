@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { CHECKS, pendientes, puntua, tono } from "./consejos";
+import { CHECKS, GRUPOS, pendientes, puntua, tono } from "./consejos";
 import * as api from "./securityApi";
 import Actividad from "./Actividad";
 import "./security.css";
@@ -18,33 +18,74 @@ const Icono = ({ s }) => {
   return <img className="sec-icono" src={src} alt="" referrerPolicy="no-referrer" onError={() => setRoto(src)} />;
 };
 
-// Everything about one site
+// Everything about one site: what to fix first, then what is already right
 const Ficha = ({ s, revisando, onRevisar, onFecha }) => {
   const checks = s.ultimo?.checks || [];
   const nota = puntua(checks);
+  const fallos = pendientes([s]);
+  const resto = checks.filter((c) => c.estado === "ok" || c.estado === "sindatos");
+  const cuantos = (estado) => checks.filter((c) => c.estado === estado).length;
   return (
     <>
       <Link to="/clients/security">← Todos los sitios</Link>
-      <div className="sec-card sec-fila">
+      <div className="sec-card sec-fila sec-ficha">
         <Icono s={s} />
         <div className="sec-nombre sec-crece">
           <a href={`https://${s.dominio}`} target="_blank" rel="noreferrer">{s.dominio}</a>
           <small>{s.cliente || "Sin cliente"}{s.revisado ? ` · revisado ${fecha(s.revisado)}` : ""}</small>
         </div>
+        <div className="sec-recuento">
+          <span className="ok">{cuantos("ok")} bien</span>
+          <span className="aviso">{cuantos("aviso")} {cuantos("aviso") === 1 ? "aviso" : "avisos"}</span>
+          <span className="mal">{cuantos("mal")} {cuantos("mal") === 1 ? "fallo" : "fallos"}</span>
+        </div>
         <b className={`sec-nota ${tono(nota)}`}>{nota ?? "—"}</b>
         <button type="button" onClick={() => onRevisar(s.id)} disabled={revisando}>{revisando ? "Revisando…" : "Revisar"}</button>
       </div>
-      <div className="sec-rejilla">
-        {checks.map((c) => (
-          <article key={c.id} className="sec-card">
-            <h2><Punto estado={c.estado} />{CHECKS[c.id]?.nombre ?? c.id}</h2>
-            <div className={c.estado}>{c.valor}</div>
-            <p className="sec-mudo">{CHECKS[c.id]?.riesgo}</p>
-            {c.estado !== "ok" && <p><strong>Cómo arreglarlo:</strong> {CHECKS[c.id]?.arreglo}</p>}
-          </article>
-        ))}
-        {!checks.length && <p className="sec-mudo">{revisando ? "Revisando…" : "Sin revisar todavía"}</p>}
-      </div>
+
+      {!checks.length && <p className="sec-mudo">{revisando ? "Revisando…" : "Sin revisar todavía"}</p>}
+      {fallos.length > 0 && (
+        <>
+          <h2>Para arreglar</h2>
+          <div className="sec-rejilla">
+            {fallos.map((c) => (
+              <article key={c.id} className={`sec-card sec-fallo ${c.estado}`}>
+                <h2><Punto estado={c.estado} />{CHECKS[c.id]?.nombre ?? c.id}</h2>
+                <div className={c.estado}>{c.valor}</div>
+                <p>{CHECKS[c.id]?.riesgo}</p>
+                <p className="sec-mudo">{CHECKS[c.id]?.arreglo}</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {resto.length > 0 && (
+        <>
+          <h2>Comprobado</h2>
+          <div className="sec-rejilla">
+            {GRUPOS.map((g) => {
+              const suyos = resto.filter((c) => CHECKS[c.id]?.grupo === g);
+              if (!suyos.length) return null;
+              return (
+                <section key={g} className="sec-card">
+                  <h2>{g}</h2>
+                  <ul className="sec-bien">
+                    {suyos.map((c) => (
+                      <li key={c.id}>
+                        <span><Punto estado={c.estado} />{CHECKS[c.id].nombre}</span>
+                        <span className="sec-valor">{c.valor}</span>
+                        <small>{c.estado === "ok" ? CHECKS[c.id].protege : "No se ha podido comprobar."}</small>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
+
       {(checks.some((c) => c.id === "dominio" && c.estado === "sindatos") || s.dominio_caduca) && (
         <label className="sec-card sec-fecha">
           El dominio caduca el
