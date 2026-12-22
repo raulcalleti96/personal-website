@@ -2,11 +2,28 @@
 // Everything is read and written with the caller's login, so row-level security applies.
 //
 // POST { siteId?: "<uuid>" }  → { sites: [...] } with the fresh result of each site checked
+// POST { informe: "<uuid>" }  → users, sessions and database of that site's own Supabase project
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { revisa } from "./checks.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const INFORME = /^https:\/\/[a-z]{20}\.supabase\.co\/functions\/v1\/security-report$/;
+
+// Asks the site's project for its summary with the key kept for it (only this function can read it)
+const informe = async (siteId: string) => {
+  const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+  const { data: r, error } = await db.from("security_reports").select("url, clave").eq("site_id", siteId).maybeSingle();
+  if (error || !r || !INFORME.test(r.url)) return { configurado: false };
+  try {
+    const res = await fetch(r.url, { method: "POST", redirect: "manual", headers: { "x-security-key": r.clave }, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return { configurado: true, error: `El proyecto respondió ${res.status}` };
+    return { configurado: true, datos: await res.json() };
+  } catch {
+    return { configurado: true, error: "El proyecto no responde" };
+  }
+};
 
 const ALLOWED_ORIGINS = [
   "https://personal-website-89a20.web.app",
@@ -37,7 +54,13 @@ Deno.serve(async (req) => {
   const { data: admin } = await yo.rpc("es_security_admin");
   if (admin !== true) return json({ error: "No autorizado" }, 403, origin);
 
-  const { siteId } = await req.json().catch(() => ({}));
+  const { siteId, informe: de } = await req.json().catch(() => ({}));
+  if (typeof de === "string") {
+    // Only sites the caller can see (row-level security)
+    const { data: s } = await yo.from("security_sites").select("id").eq("id", de).maybeSingle();
+    if (!s) return json({ error: "No encontrado" }, 404, origin);
+    return json(await informe(s.id), 200, origin);
+  }
   let q = yo.from("security_sites").select("id, dominio, dominio_caduca").limit(20);
   if (typeof siteId === "string") q = q.eq("id", siteId);
   const { data: sites, error } = await q;

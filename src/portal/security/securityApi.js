@@ -1,5 +1,6 @@
 import { supabase } from "../../supabaseClient";
 
+export const informe = (siteId) => supabase.functions.invoke("life-security", { body: { informe: siteId } });
 export const actividad = (sitio) => supabase.rpc("security_actividad", { p_sitio: sitio });
 
 export const esAdmin = async () => {

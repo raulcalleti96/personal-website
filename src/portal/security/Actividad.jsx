@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { actividad } from "./securityApi";
+import { actividad, informe } from "./securityApi";
 
 const TIPOS = {
   visita: "Visita",
@@ -46,7 +46,46 @@ const Tabla = ({ titulo, cabeceras, filas, vacio = "Nada todavía." }) => (
   </section>
 );
 
-const Actividad = ({ sitio }) => {
+// Sessions, users and database of a Supabase project
+const Proyecto = ({ p, mensajes }) => (
+  <>
+    <Tabla
+      titulo="Sesiones abiertas"
+      cabeceras={["Usuario", "IP", "Aparato", "Inicio"]}
+      filas={p.sesiones.map((s, i) => ({ id: i, celdas: [s.email, s.ip || "—", aparato(s.agente), fecha(s.inicio)] }))}
+    />
+    <div className="sec-dos">
+      <Tabla titulo="Usuarios con cuenta" cabeceras={["Usuario", "Entra con", "Último acceso"]} filas={p.usuarios.map((u, i) => ({ id: i, celdas: [u.email, u.via || "—", fecha(u.ultimo)] }))} />
+      <section className="sec-card">
+        <h2>Base de datos</h2>
+        <p>{p.base.mb} MB · {p.base.conexiones} conexiones abiertas · {p.base.tablas} tablas</p>
+        <p className={p.base.sin_rls.length ? "mal" : "ok"}>
+          {p.base.sin_rls.length ? `Tablas sin protección (RLS): ${p.base.sin_rls.join(", ")}` : "Todas las tablas tienen protección (RLS)."}
+        </p>
+        {p.base.abiertas && (
+          <p className={p.base.abiertas.length ? "aviso" : "ok"}>
+            {p.base.abiertas.length ? `Cualquiera puede leer sin iniciar sesión: ${p.base.abiertas.join(", ")}` : "Ninguna tabla se puede leer sin iniciar sesión."}
+          </p>
+        )}
+        {p.base.buckets_publicos?.length > 0 && <p className="aviso">Carpetas de archivos públicas: {p.base.buckets_publicos.join(", ")}</p>}
+        {mensajes !== undefined && <p className="sec-mudo">{mensajes} mensajes del formulario en 30 días.</p>}
+      </section>
+    </div>
+  </>
+);
+
+// The report of a client's project, if one is set up for the site
+const Informe = ({ siteId }) => {
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    informe(siteId).then(({ data }) => setR(data));
+  }, [siteId]);
+  if (!r?.configurado) return null;
+  if (r.error) return <p className="sec-card sec-error">No se pudo leer su base de datos: {r.error}</p>;
+  return <Proyecto p={r.datos} />;
+};
+
+const Actividad = ({ sitio, siteId }) => {
   const [d, setD] = useState(undefined); // undefined loading, null not set up
   const cargar = useCallback(async () => {
     const { data, error } = await actividad(sitio);
@@ -96,26 +135,7 @@ const Actividad = ({ sitio }) => {
         <Tabla titulo="IP más activas (7 días)" cabeceras={["IP", "País", "Veces", "Última"]} filas={d.ips.map((x) => ({ id: x.ip, celdas: [x.ip, x.pais || "—", x.n, fecha(x.ultima)] }))} />
         <Tabla titulo="Páginas más vistas (7 días)" cabeceras={["Página", "Visitas"]} filas={d.rutas.map((x) => ({ id: x.ruta, celdas: [x.ruta, x.n] }))} />
       </div>
-      {d.base && (
-        <>
-      <Tabla
-        titulo="Sesiones abiertas en tu portal"
-        cabeceras={["Usuario", "IP", "Aparato", "Inicio"]}
-        filas={d.sesiones.map((s, i) => ({ id: i, celdas: [s.email, s.ip || "—", aparato(s.agente), fecha(s.inicio)] }))}
-      />
-      <div className="sec-dos">
-        <Tabla titulo="Usuarios con cuenta" cabeceras={["Usuario", "Entra con", "Último acceso"]} filas={d.usuarios.map((u) => ({ id: u.email, celdas: [u.email, u.via || "—", fecha(u.ultimo)] }))} />
-        <section className="sec-card">
-          <h2>Base de datos</h2>
-          <p>{d.base.mb} MB · {d.base.conexiones} conexiones abiertas · {d.base.tablas} tablas</p>
-          <p className={d.base.sin_rls.length ? "mal" : "ok"}>
-            {d.base.sin_rls.length ? `Tablas sin protección (RLS): ${d.base.sin_rls.join(", ")}` : "Todas las tablas tienen protección (RLS)."}
-          </p>
-          <p className="sec-mudo">{d.base.mensajes30d} mensajes del formulario en 30 días.</p>
-        </section>
-      </div>
-        </>
-      )}
+      {d.base ? <Proyecto p={d} mensajes={d.base.mensajes30d} /> : <Informe siteId={siteId} />}
     </>
   );
 };

@@ -51,7 +51,7 @@ const Ficha = ({ s, revisando, onRevisar, onFecha }) => {
           <input type="date" value={s.dominio_caduca || ""} onChange={(e) => onFecha(s, e.target.value || null)} />
         </label>
       )}
-      <Actividad key={s.id} sitio={s.dominio} />
+      <Actividad key={s.id} sitio={s.dominio} siteId={s.id} />
     </>
   );
 };
